@@ -60,6 +60,12 @@
 #ifndef GROVE_SCL           // Pin to be used in I2C communications
   #define GROVE_SCL -1
 #endif
+
+// Bosch BMI270 6-axis IMU driver (src/modules/imu/). Off by default; boards that
+// carry the sensor enable it with -DHAS_BMI270=1 (currently Cardputer ADV only).
+#ifndef HAS_BMI270
+  #define HAS_BMI270 0
+#endif
 #ifndef LED_ON              // Infrared TXLED On state
   #define LED_ON 1
 #endif
