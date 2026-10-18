@@ -6,6 +6,7 @@
 #include "modules/bjs_interpreter/interpreter.h"
 #include "modules/others/clicker.h"
 #include "modules/others/ibutton.h"
+#include "modules/others/imu_app.h"
 #include "modules/others/mic.h"
 #include "modules/others/qrcode_menu.h"
 #include "modules/others/tururururu.h"
@@ -19,6 +20,10 @@ void OthersMenu::optionsMenu() {
 
 #if defined(HAS_MICROPHONE)
         {"Microphone",   [this]() { micMenu(); }      }, //@deveclipse
+#endif
+
+#if HAS_BMI270
+        {"IMU",          imu_app                      },
 #endif
 
 // New consolidated BadUSB & HID submenu
