@@ -888,7 +888,12 @@ void setClock() {
         {(bruceConfig.clock24hr ? "24-Hour Format" : "12-Hour Format"),          [&]() {
              bruceConfig.setClock24Hr(!bruceConfig.clock24hr);
              returnToMenu = true;
-         }                                                          }
+         }                                                          },
+        {("1s Clock Refresh " + String(bruceConfig.statusBarFastRefresh ? "On" : "Off")).c_str(),
+         [&]() {
+             bruceConfig.setStatusBarFastRefresh(!bruceConfig.statusBarFastRefresh);
+             returnToMenu = true;
+         }                                                     }
     };
 
     addOptionToMainMenu();

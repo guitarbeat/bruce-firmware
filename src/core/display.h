@@ -219,7 +219,9 @@ Opt_Coord drawOptions(
 
 void drawSubmenu(int index, std::vector<Option> &options, const char *title, bool partial = false);
 
-void drawStatusBar(bool showBattery = true);
+// full=false repaints only the clock and battery, leaving the border and the
+// status icons alone - used by the once-per-second refresh of the main menu.
+void drawStatusBar(bool showBattery = true, bool full = true);
 void drawMainBorder(bool clear = true);
 void drawMainBorderWithTitle(const String &title, bool clear = true);
 void printTitle(const String &title);

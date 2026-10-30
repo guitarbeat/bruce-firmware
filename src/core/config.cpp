@@ -35,6 +35,7 @@ JsonDocument BruceConfig::toJson() const {
     setting["tmz"] = tmz;
     setting["dst"] = dst;
     setting["clock24hr"] = clock24hr;
+    setting["statusBarFastRefresh"] = statusBarFastRefresh;
     setting["soundEnabled"] = soundEnabled;
     setting["soundVolume"] = soundVolume;
     setting["wifiAtStartup"] = wifiAtStartup;
@@ -293,6 +294,12 @@ void BruceConfig::fromFile(bool checkFS) {
     }
     if (!setting["clock24hr"].isNull()) {
         clock24hr = setting["clock24hr"].as<bool>();
+    } else {
+        count++;
+        log_e("Fail");
+    }
+    if (!setting["statusBarFastRefresh"].isNull()) {
+        statusBarFastRefresh = setting["statusBarFastRefresh"].as<bool>();
     } else {
         count++;
         log_e("Fail");
@@ -694,6 +701,11 @@ void BruceConfig::setDST(bool value) {
 
 void BruceConfig::setClock24Hr(bool value) {
     clock24hr = value;
+    saveFile();
+}
+
+void BruceConfig::setStatusBarFastRefresh(bool value) {
+    statusBarFastRefresh = value;
     saveFile();
 }
 

@@ -794,9 +794,12 @@ int loopOptions(
                 bruceConfig.setDevMode(true);
                 displayInfo("Dev Mode Enabled", true);
             }
-            if (millis() - _clock_bat_timer > 30000) {
+            const unsigned long statusInterval = bruceConfig.statusBarFastRefresh ? 1000UL : 30000UL;
+            if (millis() - _clock_bat_timer > statusInterval) {
                 _clock_bat_timer = millis();
-                drawStatusBar(); // update clock and battery status each 30s
+                // clock and battery: every second when the fast refresh setting is
+                // on, every 30 s otherwise
+                drawStatusBar(true, !bruceConfig.statusBarFastRefresh);
             }
         }
 
@@ -1716,7 +1719,7 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, boo
 #endif
 }
 
-void drawStatusBar(bool showBattery) {
+void drawStatusBar(bool showBattery, bool full) {
 #if defined(HIDE_STATUS_BAR)
     // Status bar hidden at build time: keep the border, skip battery, separator, clock and icons.
     if (BORDER_ENABLED) {
@@ -1736,7 +1739,7 @@ void drawStatusBar(bool showBattery) {
         if (bat > 0) drawBatteryStatus(bat);
     }
 
-    if (bruceConfig.theme.border) {
+    if (full && bruceConfig.theme.border) {
         tft.drawRoundRect(
             BORDER_OFFSET_FROM_SCREEN_EDGE,
             BORDER_OFFSET_FROM_SCREEN_EDGE,
@@ -1767,6 +1770,8 @@ void drawStatusBar(bool showBattery) {
         setTftDisplay(BORDER_PAD_X, STATUS_TEXT_Y, bruceConfig.priColor, FP, bruceConfig.bgColor);
         tft.print("BRUCE " + String(BRUCE_VERSION));
     }
+
+    if (!full) return; // the status icons did not change
 
     int iconCount = 0;
     bool showSD = sdcardMounted;
