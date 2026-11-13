@@ -320,6 +320,7 @@ bool initPwngrid() {
         Serial.printf("[PWN] esp_wifi_init failed: %s\n", esp_err_to_name(err));
         return false;
     }
+    applyWifiCountry();
 
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
     if (esp_wifi_set_mode(WIFI_MODE_AP) != ESP_OK) { return false; }
