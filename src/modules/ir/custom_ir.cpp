@@ -64,7 +64,7 @@ void selectRecentIrMenu() {
             sendIRCommand(selected_code);
             selected_code = NULL;
         }
-        if (check(EscPress) || exit) break;
+        if (idx < 0 || check(EscPress) || exit) break;
         vTaskDelay(pdMS_TO_TICKS(1));
     }
     options.clear();
@@ -262,9 +262,7 @@ void otherIRcodes() {
             {"Menu",       [&]() { exit = true; }     },
         };
 
-        loopOptions(options);
-
-        if (exit) return;
+        if (loopOptions(options) < 0 || exit) return;
 
         if (!mode_cmd) {
             // Spam all selected
