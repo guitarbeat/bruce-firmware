@@ -5,6 +5,7 @@
 #include "core/utils.h"
 #include "core/wifi/wifi_common.h"
 #include "esp_mac.h"
+#include "modules/rssi/rssi_tracker.h"
 #include "modules/badusb_ble/ducky_typer.h"
 #if !defined(LITE_VERSION)
 #include "BLE_Suite.h"
@@ -219,7 +220,13 @@ void ble_scan() {
             if (bt_title.isEmpty()) bt_title = bt_address;
 
             if (options.size() < MAX_DISPLAY_DEVICES) {
-                options.emplace_back(bt_title.c_str(), [=]() { ble_info(bt_name, bt_address, bt_signal); });
+                options.emplace_back(bt_title.c_str(), [=]() {
+                    std::vector<Option> deviceOptions = {
+                        {"Info", [=]() { ble_info(bt_name, bt_address, bt_signal); }},
+                        {"Track signal", [=]() { rssiTrackBle(bt_name, bt_address); }},
+                    };
+                    loopOptions(deviceOptions, MENU_TYPE_SUBMENU, bt_title.c_str());
+                });
                 processedCount++;
             }
         }
