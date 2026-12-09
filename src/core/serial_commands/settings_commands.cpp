@@ -47,6 +47,26 @@ uint32_t settingsCallback(cmd *c) {
         }
     }
 
+    // Optional SD/LittleFS data root (#2162). Default empty = legacy root layout.
+    // Conf stays at /bruce.conf. `settings sdDataDir` prints;
+    // `settings sdDataDir /Bruce` nests data; clear with `root` or `.`
+    // (bare `-` is rejected by SimpleCLI before the callback).
+    if (setting_name == "sdDataDir") {
+        if (setting_value.length() == 0) {
+            String shown = bruceConfig.sdDataDir.length() ? bruceConfig.sdDataDir : String("(root)");
+            serialDevice->println("sdDataDir = " + shown);
+            return true;
+        }
+        String next = (setting_value == "root" || setting_value == ".") ? String("") : setting_value;
+        if (!bruceConfig.setSdDataDir(next)) {
+            serialDevice->println("Failed to set sdDataDir (invalid path or mkdir failed)");
+            return false;
+        }
+        String shown = bruceConfig.sdDataDir.length() ? bruceConfig.sdDataDir : String("(root)");
+        serialDevice->println("sdDataDir = " + shown);
+        return true;
+    }
+
     if (setting[setting_name].isNull()) {
         serialDevice->println("Invalid field name: " + setting_name);
         return false;

@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <sstream>
+#include <globals.h>
 
 namespace {
 struct Entry {
@@ -199,7 +200,7 @@ class ProtoPirate {
         }
         FS *fs = nullptr;
         if (!getFsStorage(fs)) return;
-        File file = createNewFile(fs, "/BruceRF/ProtoPirate", String(name) + ".sub");
+        File file = createNewFile(fs, bruceConfig.dataPath("BruceRF/ProtoPirate"), String(name) + ".sub");
         if (!file) {
             displayError("Cannot create file", true);
             return;

@@ -12,6 +12,7 @@ extern "C" {
 #include "display_js.h"
 #include "globals_js.h"
 #include "i2c_js.h"
+#include <globals.h>
 
 char *script = NULL;
 size_t scriptSize = 0;
@@ -220,7 +221,7 @@ bool run_bjs_script_headless(FS &fs, const String &filename) {
 
 String getScriptsFolder(FS *&fs) {
     String folder;
-    String possibleFolders[] = {"/scripts", "/BruceScripts", "/BruceJS"};
+    String possibleFolders[] = {"/scripts", bruceConfig.dataPath("BruceScripts"), bruceConfig.dataPath("BruceJS")};
     int listSize = sizeof(possibleFolders) / sizeof(possibleFolders[0]);
 
     for (int i = 0; i < listSize; i++) {

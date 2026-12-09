@@ -1,4 +1,6 @@
 #include "save.h"
+#include <globals.h>
+#include "core/sd_functions.h"
 bool rf_raw_save(RawRecording recorded) {
     FS *fs = nullptr;
     if (!getFsStorage(fs) || fs == nullptr) {
@@ -6,17 +8,15 @@ bool rf_raw_save(RawRecording recorded) {
         return false;
     }
 
-    char filename[32];
     int index = 0;
-
-    if (!fs->exists("/BruceRF")) {
-        if (!fs->mkdir("/BruceRF")) {
-            displayError("Error creating directory", true);
-            return false;
-        }
+    String dir = bruceConfig.dataPath("BruceRF");
+    if (!ensureFsDir(*fs, dir)) {
+        displayError("Error creating directory", true);
+        return false;
     }
 
-    do { snprintf(filename, sizeof(filename), "/BruceRF/raw_%d.sub", index++); } while (fs->exists(filename));
+    String filename;
+    do { filename = dir + "/raw_" + String(index++) + ".sub"; } while (fs->exists(filename));
 
     File file = fs->open(filename, FILE_WRITE, true);
     if (!file) {

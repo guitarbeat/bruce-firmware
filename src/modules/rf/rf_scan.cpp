@@ -1063,7 +1063,7 @@ bool rfSaveSignal(float frequency, RfCodes codes, bool raw, char *key, bool auto
         filename = "raw.sub";
     }
 
-    String filepath = "/BruceRF";
+    String filepath = bruceConfig.dataPath("BruceRF");
     if (autoSave) filepath += "/autoSaved";
     File file = createNewFile(fs, filepath, filename);
 

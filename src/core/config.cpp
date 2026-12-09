@@ -12,6 +12,7 @@ JsonDocument BruceConfig::toJson() const {
     setting["bgColor"] = String(bgColor, HEX);
     setting["themeFile"] = themePath;
     setting["themeOnSd"] = theme.fs;
+    setting["sdDataDir"] = sdDataDir;
 
     setting["dimmerSet"] = dimmerSet;
     setting["bright"] = bright;
@@ -87,6 +88,73 @@ JsonDocument BruceConfig::toJson() const {
     return jsonDoc;
 }
 
+String BruceConfig::dataPath(const String &relative) const {
+    String rel = relative;
+    while (rel.startsWith("/")) rel.remove(0, 1);
+
+    if (sdDataDir.length() == 0) {
+        return String("/") + rel;
+    }
+
+    String root = sdDataDir;
+    if (!root.startsWith("/")) root = "/" + root;
+    while (root.length() > 1 && root.endsWith("/")) root.remove(root.length() - 1);
+
+    if (rel.length() == 0) return root;
+    return root + "/" + rel;
+}
+
+bool BruceConfig::normalizeSdDataDir(String &value) const {
+    value.trim();
+    if (value.length() == 0) return true; // legacy root
+
+    if (!value.startsWith("/")) value = "/" + value;
+    while (value.length() > 1 && value.endsWith("/")) value.remove(value.length() - 1);
+
+    if (value.indexOf("..") >= 0 || value.indexOf("//") >= 0 || value == "/" || value.length() > 64) {
+        return false;
+    }
+    return true;
+}
+
+bool BruceConfig::setSdDataDir(const String &value) {
+    String next = value;
+    if (!normalizeSdDataDir(next)) {
+        log_e("Invalid sdDataDir '%s'", value.c_str());
+        return false;
+    }
+
+    String previous = sdDataDir;
+    sdDataDir = next;
+
+    if (sdDataDir.length() > 0) {
+        if (!ensureFsDir(LittleFS, sdDataDir)) {
+            log_e("Failed to create sdDataDir '%s' on LittleFS", sdDataDir.c_str());
+            sdDataDir = previous;
+            return false;
+        }
+        // When SD is available, require the tree there too (getFsStorage prefers SD).
+        if (sdcardMounted || setupSdCard()) {
+            if (!ensureFsDir(SD, sdDataDir)) {
+                log_e("Failed to create sdDataDir '%s' on SD", sdDataDir.c_str());
+                sdDataDir = previous;
+                return false;
+            }
+        }
+    }
+
+    saveFile();
+    return true;
+}
+
+void BruceConfig::validateSdDataDirValue() {
+    // Empty = legacy root layout (default). Loaded/corrupt values fall back to "".
+    if (!normalizeSdDataDir(sdDataDir)) {
+        log_e("Invalid sdDataDir, resetting to legacy root");
+        sdDataDir = "";
+    }
+}
+
 void BruceConfig::fromFile(bool checkFS) {
     FS *fs;
     if (checkFS) {
@@ -99,13 +167,23 @@ void BruceConfig::fromFile(bool checkFS) {
         else return;
     }
 
-    if (!fs->exists(filepath)) {
+    // Authoritative conf is always at FS root. Nested candidates are read-only
+    // migration fallbacks (e.g. early #2162 dogfood); next saveFile() rewrites root.
+    String confPath;
+    const char *candidates[] = {"/bruce.conf", "/Bruce/bruce.conf", "/bruce/bruce.conf"};
+    for (const char *c : candidates) {
+        if (fs->exists(c)) {
+            confPath = c;
+            break;
+        }
+    }
+    if (confPath.length() == 0) {
         log_i("Config file not found. Creating default config");
         return saveFile();
     }
 
     File file;
-    file = fs->open(filepath, FILE_READ);
+    file = fs->open(confPath, FILE_READ);
     if (!file) {
         log_i("Config file not found. Using default values");
         return;
@@ -152,6 +230,10 @@ void BruceConfig::fromFile(bool checkFS) {
     } else {
         count++;
         log_e("Fail");
+    }
+    // Optional; missing key keeps default "" (legacy root layout).
+    if (!setting["sdDataDir"].isNull()) {
+        sdDataDir = setting["sdDataDir"].as<String>();
     }
 
     if (!setting["dimmerSet"].isNull()) {
@@ -438,41 +520,57 @@ void BruceConfig::fromFile(bool checkFS) {
     }
 
     validateConfig();
-    if (count > 0) saveFile();
+    // Always persist to root after load so a nested migration copy does not stay authoritative.
+    if (count > 0 || confPath != "/bruce.conf") saveFile();
 
     log_i("Using config from file");
 }
 
 void BruceConfig::saveFile() {
     FS *fs = &LittleFS;
+    validateSdDataDirValue();
     JsonDocument jsonDoc = toJson();
+    // Conf always lives at root so copyToFs (basename-only) and reboot discovery stay reliable.
+    const String confPath = "/bruce.conf";
 
-    // Open file for writing
-    File file = fs->open(filepath, FILE_WRITE);
+    if (sdDataDir.length() > 0) ensureFsDir(*fs, sdDataDir);
+
+    File file = fs->open(confPath, FILE_WRITE);
     if (!file) {
         log_e("Failed to open config file");
         file.close();
         return;
     };
 
-    // Serialize JSON to file
     serializeJsonPretty(jsonDoc, Serial);
     if (serializeJsonPretty(jsonDoc, file) < 5) log_e("Failed to write config file");
     else log_i("config file written successfully");
 
     file.close();
 
-    if (setupSdCard()) copyToFs(LittleFS, SD, filepath, false);
+    if (setupSdCard()) {
+        if (sdDataDir.length() > 0) ensureFsDir(SD, sdDataDir);
+        copyToFs(LittleFS, SD, confPath, false);
+    }
 }
 
 void BruceConfig::factoryReset() {
     FS *fs = &LittleFS;
-    fs->rename(String(filepath), "/bak." + String(filepath).substring(1));
-    if (setupSdCard()) SD.rename(String(filepath), "/bak." + String(filepath).substring(1));
+    const String confPath = "/bruce.conf";
+    const String bakPath = "/bak.bruce.conf";
+    fs->rename(confPath, bakPath);
+    fs->rename("/Bruce/bruce.conf", "/Bruce/bak.bruce.conf");
+    fs->rename("/bruce/bruce.conf", "/bruce/bak.bruce.conf");
+    if (setupSdCard()) {
+        SD.rename(confPath, bakPath);
+        SD.rename("/Bruce/bruce.conf", "/Bruce/bak.bruce.conf");
+        SD.rename("/bruce/bruce.conf", "/bruce/bak.bruce.conf");
+    }
     ESP.restart();
 }
 
 void BruceConfig::validateConfig() {
+    validateSdDataDirValue();
     validateDimmerValue();
     validateBrightValue();
     validateTmzValue();

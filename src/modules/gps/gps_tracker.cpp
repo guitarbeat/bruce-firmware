@@ -11,6 +11,7 @@
 #include "core/mykeyboard.h"
 #include "core/sd_functions.h"
 #include "current_year.h"
+#include <globals.h>
 
 #define MAX_WAIT 5000
 
@@ -189,9 +190,9 @@ void GPSTracker::add_initial_file_data(File file) {
 void GPSTracker::add_final_file_data() {
     FS *fs;
     if (!getFsStorage(fs)) return;
-    if (filename == "" || !(*fs).exists("/BruceGPS/" + filename)) return;
+    if (filename == "" || !(*fs).exists(bruceConfig.dataPath("BruceGPS/") + filename)) return;
 
-    File file = (*fs).open("/BruceGPS/" + filename, FILE_APPEND);
+    File file = (*fs).open(bruceConfig.dataPath("BruceGPS/") + filename, FILE_APPEND);
 
     if (!file) return;
     file.println("    </trkseg>");
@@ -211,11 +212,11 @@ void GPSTracker::add_coord() {
 
     if (filename == "") create_filename();
 
-    if (!(*fs).exists("/BruceGPS")) (*fs).mkdir("/BruceGPS");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceGPS"))) (*fs).mkdir(bruceConfig.dataPath("BruceGPS"));
 
     bool is_new_file = false;
-    if (!(*fs).exists("/BruceGPS/" + filename)) is_new_file = true;
-    File file = (*fs).open("/BruceGPS/" + filename, is_new_file ? FILE_WRITE : FILE_APPEND);
+    if (!(*fs).exists(bruceConfig.dataPath("BruceGPS/") + filename)) is_new_file = true;
+    File file = (*fs).open(bruceConfig.dataPath("BruceGPS/") + filename, is_new_file ? FILE_WRITE : FILE_APPEND);
 
     if (!file) {
         padprintln("Failed to open file for writing");

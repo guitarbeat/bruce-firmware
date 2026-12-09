@@ -240,7 +240,7 @@ uint32_t rfidSaveCallback(cmd *c) {
 uint32_t rfidLoadFileCallback(cmd *c) {
     Command cmd(c);
     String filepath = cmd.getArgument("filepath").getValue();
-    if (filepath.length() == 0) filepath = "/BruceRFID/rfid_dump.rfid";
+    if (filepath.length() == 0) filepath = bruceConfig.dataPath("BruceRFID/rfid_dump.rfid");
 
     if (!_ensureRfid()) return false;
 
@@ -391,7 +391,8 @@ void createRfidCommands(SimpleCLI *cli) {
     saveCmd.addPosArg("filename", "rfid_dump");
     saveCmd.addPosArg("format", "bruce");
     Command loadFileCmd = cmd.addCommand("loadfile", rfidLoadFileCallback);
-    loadFileCmd.addPosArg("filepath", "/BruceRFID/rfid_dump.rfid");
+    // Default empty → callback resolves via dataPath (honors optional sdDataDir).
+    loadFileCmd.addPosArg("filepath", "");
     cmd.addBoundlessCommand("ndef", rfidNdefCallback);
     cmd.addCommand("reset", rfidResetCallback);
 

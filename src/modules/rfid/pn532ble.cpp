@@ -4,6 +4,7 @@
 #include "core/display.h"
 #include "core/mykeyboard.h"
 #include "core/sd_functions.h"
+#include <globals.h>
 
 Pn532ble::Pn532ble() { setup(); }
 
@@ -1024,8 +1025,8 @@ void Pn532ble::loadMifareClassicDumpFile() {
         padprintln("No storage found");
         return;
     }
-    if (!(*fs).exists("/BruceRFID")) (*fs).mkdir("/BruceRFID");
-    String filePath = loopSD(*fs, true, "bin", "/BruceRFID");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID"));
+    String filePath = loopSD(*fs, true, "bin", bruceConfig.dataPath("BruceRFID"));
     if (filePath == "") {
         padprintln("No file selected");
         return;
@@ -1086,8 +1087,8 @@ void Pn532ble::loadMifareUltralightDumpFile() {
         padprintln("No storage found");
         return;
     }
-    if (!(*fs).exists("/BruceRFID")) (*fs).mkdir("/BruceRFID");
-    String filePath = loopSD(*fs, true, "bin", "/BruceRFID");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID"));
+    String filePath = loopSD(*fs, true, "bin", bruceConfig.dataPath("BruceRFID"));
     if (filePath == "") {
         padprintln("No file selected");
         return;
@@ -1143,8 +1144,8 @@ void Pn532ble::loadIso15693DumpFile() {
         padprintln("No storage found");
         return;
     }
-    if (!(*fs).exists("/BruceRFID")) (*fs).mkdir("/BruceRFID");
-    String filePath = loopSD(*fs, true, "bin", "/BruceRFID");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID"));
+    String filePath = loopSD(*fs, true, "bin", bruceConfig.dataPath("BruceRFID"));
     if (filePath == "") {
         padprintln("No file selected");
         return;

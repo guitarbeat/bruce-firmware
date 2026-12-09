@@ -1898,7 +1898,7 @@ bool appStoreInstalled() {
         return false;
     }
 
-    return fs->exists("/BruceJS/Tools/App Store.bin");
+    return fs->exists(bruceConfig.dataPath("BruceJS/Tools/App Store.bin"));
 }
 
 #include <HTTPClient.h>
@@ -1916,16 +1916,16 @@ void installAppStoreJS() {
         return;
     }
 
-    if (!fs->exists("/BruceJS")) {
-        if (!fs->mkdir("/BruceJS")) {
-            displayWarning("Failed to create /BruceJS directory", true);
+    if (!fs->exists(bruceConfig.dataPath("BruceJS"))) {
+        if (!fs->mkdir(bruceConfig.dataPath("BruceJS"))) {
+            displayWarning("Failed to create BruceJS directory", true);
             return;
         }
     }
 
-    if (!fs->exists("/BruceJS/Tools")) {
-        if (!fs->mkdir("/BruceJS/Tools")) {
-            displayWarning("Failed to create /BruceJS/Tools directory", true);
+    if (!fs->exists(bruceConfig.dataPath("BruceJS/Tools"))) {
+        if (!fs->mkdir(bruceConfig.dataPath("BruceJS/Tools"))) {
+            displayWarning("Failed to create BruceJS/Tools directory", true);
             return;
         }
     }
@@ -1939,7 +1939,7 @@ void installAppStoreJS() {
         return;
     }
 
-    File file = fs->open("/BruceJS/Tools/App Store.bin", FILE_WRITE);
+    File file = fs->open(bruceConfig.dataPath("BruceJS/Tools/App Store.bin"), FILE_WRITE);
     if (!file) {
         displayWarning("Failed to save App Store", true);
         return;
@@ -1949,8 +1949,8 @@ void installAppStoreJS() {
     file.close();
 
     // Check for old App Store.js and delete if found
-    if (fs->exists("/BruceJS/Tools/App Store.js")) {
-        fs->remove("/BruceJS/Tools/App Store.js");
+    if (fs->exists(bruceConfig.dataPath("BruceJS/Tools/App Store.js"))) {
+        fs->remove(bruceConfig.dataPath("BruceJS/Tools/App Store.js"));
     }
 
     displaySuccess("App Store installed", true);

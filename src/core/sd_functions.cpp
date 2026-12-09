@@ -369,6 +369,28 @@ bool createFolder(FS fs, String path) {
     return true;
 }
 
+bool ensureFsDir(FS &fs, const String &path) {
+    if (path.length() == 0 || path == "/") return true;
+
+    String cur;
+    int start = path.startsWith("/") ? 1 : 0;
+    while (start <= path.length()) {
+        int slash = path.indexOf('/', start);
+        String part = (slash < 0) ? path.substring(start) : path.substring(start, slash);
+        if (part.length() > 0) {
+            cur += "/";
+            cur += part;
+            if (!fs.exists(cur) && !fs.mkdir(cur)) {
+                log_e("ensureFsDir: failed mkdir %s", cur.c_str());
+                return false;
+            }
+        }
+        if (slash < 0) break;
+        start = slash + 1;
+    }
+    return true;
+}
+
 /**********************************************************************
 **  Function: readLineFromFile
 **  Read the line of the config file until the ';'

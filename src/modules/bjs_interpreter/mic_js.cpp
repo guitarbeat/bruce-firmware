@@ -5,6 +5,7 @@
 #include "core/sd_functions.h"
 #include "helpers_js.h"
 #include "modules/others/mic.h"
+#include <globals.h>
 
 /**
  * JavaScript binding for microphone WAV recording
@@ -12,7 +13,7 @@
  * @function mic.recordWav(pathOrPathObj?, options?)
  *
  * @param pathOrPathObj {string|object} - Optional path or path object
- *   - string: "/BruceMIC/rec.wav"
+ *   - string: bruceConfig.dataPath("BruceMIC/rec.wav")
  *   - object: { fs: "SD"|"LittleFS", path: "/..." }
  *   - If omitted, defaults to auto-detected storage
  *
@@ -46,7 +47,7 @@ JSValue native_micRecordWav(JSContext *ctx, JSValue *this_val, int argc, JSValue
     if (argc < 1 || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0])) {
         // No path provided - use defaults
         fileParams.fs = nullptr;
-        fileParams.path = "/BruceMIC/recording.wav";
+        fileParams.path = bruceConfig.dataPath("BruceMIC/recording.wav");
         fileParams.exist = false;
         fileParams.paramOffset = 0;
     } else {

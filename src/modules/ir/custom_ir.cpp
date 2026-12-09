@@ -7,6 +7,7 @@
 #include "core/type_convertion.h"
 #include "ir_utils.h"
 #include <IRutils.h>
+#include <globals.h>
 
 uint32_t swap32(uint32_t value) {
     return ((value & 0x000000FF) << 24) | ((value & 0x0000FF00) << 8) | ((value & 0x00FF0000) >> 8) |
@@ -240,11 +241,11 @@ void otherIRcodes() {
     }
 
     // select a file to tx
-    if (!(*fs).exists("/BruceIR")) (*fs).mkdir("/BruceIR");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceIR"))) (*fs).mkdir(bruceConfig.dataPath("BruceIR"));
 
     // startPath: remember the last visited folder so the user lands back there
     // after pressing back in the command list
-    String startPath = "/BruceIR";
+    String startPath = bruceConfig.dataPath("BruceIR");
 
     while (true) {
         filepath = loopSD(*fs, true, "IR", startPath);

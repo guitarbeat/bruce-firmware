@@ -1,7 +1,9 @@
 #include "configPins.h"
+#include "config.h"
 #include "esp_mac.h"
 #include "sd_functions.h"
 #include <globals.h>
+
 String getMacAddress() {
     uint8_t mac[6] = {0};
     esp_read_mac(mac, ESP_MAC_BASE);
@@ -335,10 +337,21 @@ void BruceConfigPins::loadFile(JsonDocument &jsonDoc, bool checkFS) {
         else return;
     }
 
-    if (!fs->exists(filepath)) return createFile();
+    String pinsPath = configFilePath();
+    // Read-only migration fallbacks from early nested dogfood; saves always rewrite root.
+    if (!fs->exists(pinsPath)) {
+        const char *fallback[] = {"/Bruce/brucePins.conf", "/bruce/brucePins.conf"};
+        for (const char *c : fallback) {
+            if (fs->exists(c)) {
+                pinsPath = c;
+                break;
+            }
+        }
+    }
+    if (!fs->exists(pinsPath)) return createFile();
 
     File file;
-    file = fs->open(filepath, FILE_READ);
+    file = fs->open(pinsPath, FILE_READ);
     if (!file) {
         log_e("Config pins file not found. Using default values");
         return;
@@ -366,16 +379,15 @@ void BruceConfigPins::createFile() {
     toJson(jsonDoc.to<JsonObject>());
     serializeJsonPretty(jsonDoc, Serial);
 
-    // Open file for writing
     FS *fs = &LittleFS;
-    File file = fs->open(filepath, FILE_WRITE);
+    const String pinsPath = "/brucePins.conf";
+    File file = fs->open(pinsPath, FILE_WRITE);
     if (!file) {
         log_e("Failed to open config file");
         file.close();
         return;
     };
 
-    // Serialize JSON to file
     if (serializeJsonPretty(jsonDoc, file) < 5) log_e("Failed to write config file");
     else log_i("config file written successfully");
 
@@ -383,7 +395,7 @@ void BruceConfigPins::createFile() {
     jsonDoc.clear();
 
     // don't try to mount SD Card if not previously mounted
-    if (sdcardMounted) copyToFs(LittleFS, SD, filepath, false);
+    if (sdcardMounted) copyToFs(LittleFS, SD, pinsPath, false);
 }
 
 void BruceConfigPins::saveFile() {
@@ -395,29 +407,37 @@ void BruceConfigPins::saveFile() {
     jsonDoc.remove(getMacAddress());
     toJson(jsonDoc.as<JsonObject>());
 
-    // Open file for writing
     FS *fs = &LittleFS;
-    File file = fs->open(filepath, FILE_WRITE);
+    const String pinsPath = "/brucePins.conf";
+    File file = fs->open(pinsPath, FILE_WRITE);
     if (!file) {
         log_e("Failed to open config file");
         return;
     };
 
-    // Serialize JSON to file
     if (serializeJsonPretty(jsonDoc, file) < 5) log_e("Failed to write config file");
     else log_i("config file written successfully");
 
     file.close();
     jsonDoc.clear();
     // don't try to mount SD Card if not previously mounted
-    if (sdcardMounted) copyToFs(LittleFS, SD, filepath, false);
+    if (sdcardMounted) copyToFs(LittleFS, SD, pinsPath, false);
 }
 
 void BruceConfigPins::factoryReset() {
     FS *fs = &LittleFS;
-    fs->rename(String(filepath), "/bak." + String(filepath).substring(1));
+    const String pinsPath = "/brucePins.conf";
+    const String bakPath = "/bak.brucePins.conf";
+    fs->rename(pinsPath, bakPath);
+    // Also retire any nested dogfood copies so reset cannot revive them.
+    fs->rename("/Bruce/brucePins.conf", "/Bruce/bak.brucePins.conf");
+    fs->rename("/bruce/brucePins.conf", "/bruce/bak.brucePins.conf");
     // don't try to mount SD Card if not previously mounted
-    if (sdcardMounted) SD.rename(String(filepath), "/bak." + String(filepath).substring(1));
+    if (sdcardMounted) {
+        SD.rename(pinsPath, bakPath);
+        SD.rename("/Bruce/brucePins.conf", "/Bruce/bak.brucePins.conf");
+        SD.rename("/bruce/brucePins.conf", "/bruce/bak.brucePins.conf");
+    }
 }
 
 void BruceConfigPins::validateConfig() {

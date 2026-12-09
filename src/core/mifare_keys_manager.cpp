@@ -1,5 +1,9 @@
 #include "mifare_keys_manager.h"
 #include "sd_functions.h"
+#include <globals.h>
+
+String MifareKeysManager::keysPath() { return bruceConfig.dataPath("BruceRFID/keys.conf"); }
+String MifareKeysManager::keysDir() { return bruceConfig.dataPath("BruceRFID"); }
 
 /**
  * @brief Ensures keys are loaded (lazy loading)
@@ -8,7 +12,8 @@ void MifareKeysManager::ensureLoaded(std::set<String> &keys) {
     if (!keys.empty()) return; // Already loaded
 
     // Try loading from file (SD priority)
-    if ((setupSdCard() && SD.exists(KEYS_PATH)) || LittleFS.exists(KEYS_PATH)) {
+    String path = keysPath();
+    if ((setupSdCard() && SD.exists(path)) || LittleFS.exists(path)) {
         loadFromFile(keys);
     } else {
         createDefaultFile(keys);
@@ -76,8 +81,8 @@ void MifareKeysManager::reload(std::set<String> &keys) {
 void MifareKeysManager::clear(std::set<String> &keys) {
     keys.clear();
 
-    if (LittleFS.exists(KEYS_PATH)) LittleFS.remove(KEYS_PATH);
-    if (setupSdCard() && SD.exists(KEYS_PATH)) SD.remove(KEYS_PATH);
+    if (LittleFS.exists(keysPath())) LittleFS.remove(keysPath());
+    if (setupSdCard() && SD.exists(keysPath())) SD.remove(keysPath());
 
     log_i("All keys cleared");
 }
@@ -115,11 +120,11 @@ void MifareKeysManager::loadFromFile(std::set<String> &keys) {
     FS *sourceFS = nullptr;
     bool fromSD = false;
 
-    if (setupSdCard() && SD.exists(KEYS_PATH)) {
+    if (setupSdCard() && SD.exists(keysPath())) {
         sourceFS = &SD;
         fromSD = true;
         log_i("Loading keys from SD");
-    } else if (LittleFS.exists(KEYS_PATH)) {
+    } else if (LittleFS.exists(keysPath())) {
         sourceFS = &LittleFS;
         log_i("Loading keys from LittleFS");
     } else {
@@ -127,7 +132,7 @@ void MifareKeysManager::loadFromFile(std::set<String> &keys) {
         return;
     }
 
-    File file = sourceFS->open(KEYS_PATH, FILE_READ);
+    File file = sourceFS->open(keysPath(), FILE_READ);
     if (!file) {
         log_e("Failed to open keys file");
         return;
@@ -167,22 +172,22 @@ void MifareKeysManager::loadFromFile(std::set<String> &keys) {
 
 bool MifareKeysManager::copyFileToFS(FS *sourceFS, FS *destFS, const char *destFsName) {
     // Ensure destination directory exists
-    if (!destFS->exists(KEYS_DIR)) {
-        if (!destFS->mkdir(KEYS_DIR)) {
+    if (!destFS->exists(keysDir())) {
+        if (!destFS->mkdir(keysDir())) {
             log_e("Failed to create dir on %s", destFsName);
             return false;
         }
     }
 
     // Open source file for reading
-    File sourceFile = sourceFS->open(KEYS_PATH, FILE_READ);
+    File sourceFile = sourceFS->open(keysPath(), FILE_READ);
     if (!sourceFile) {
         log_e("Failed to open source file for copying");
         return false;
     }
 
     // Open destination file for writing
-    File destFile = destFS->open(KEYS_PATH, FILE_WRITE);
+    File destFile = destFS->open(keysPath(), FILE_WRITE);
     if (!destFile) {
         log_e("Failed to open destination file on %s", destFsName);
         sourceFile.close();
@@ -246,14 +251,14 @@ void MifareKeysManager::createDefaultFile(std::set<String> &keys) {
 }
 
 bool MifareKeysManager::writeToFS(FS *fs, const char *fsName, const std::set<String> &keys) {
-    if (!fs->exists(KEYS_DIR)) {
-        if (!fs->mkdir(KEYS_DIR)) {
+    if (!fs->exists(keysDir())) {
+        if (!fs->mkdir(keysDir())) {
             log_e("Failed to create dir on %s", fsName);
             return false;
         }
     }
 
-    File file = fs->open(KEYS_PATH, FILE_WRITE);
+    File file = fs->open(keysPath(), FILE_WRITE);
     if (!file) {
         log_e("Failed to open file on %s", fsName);
         return false;
@@ -274,15 +279,15 @@ bool MifareKeysManager::writeToFS(FS *fs, const char *fsName, const std::set<Str
 }
 
 bool MifareKeysManager::appendToFS(FS *fs, const char *fsName, const String &key) {
-    if (!fs->exists(KEYS_DIR)) { fs->mkdir(KEYS_DIR); }
+    if (!fs->exists(keysDir())) { fs->mkdir(keysDir()); }
 
-    if (!fs->exists(KEYS_PATH)) {
+    if (!fs->exists(keysPath())) {
         log_i("File missing on %s, creating", fsName);
         // Need to create full file - will be done by caller
         return false;
     }
 
-    File file = fs->open(KEYS_PATH, FILE_APPEND);
+    File file = fs->open(keysPath(), FILE_APPEND);
     if (!file) {
         log_w("Failed to append to %s", fsName);
         return false;

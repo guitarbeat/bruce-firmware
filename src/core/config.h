@@ -43,7 +43,11 @@ public:
         bool allowGetCreds;
     };
 
-    const char *filepath = "/bruce.conf";
+    // Optional SD/LittleFS data root for Bruce-managed *data* folders.
+    // Empty (default) keeps today's layout: /BrucePCAP, /BruceRFID, … at FS root.
+    // Set to e.g. "/Bruce" to nest those under that folder (see dataPath()).
+    // bruce.conf / brucePins.conf always stay at FS root (stable locator; #2162).
+    String sdDataDir = "";
 
     //  Settings
     int dimmerSet = 60;
@@ -131,6 +135,18 @@ public:
     void factoryReset();
     void validateConfig();
     JsonDocument toJson() const;
+
+    // Join sdDataDir with a relative path. Pass "BrucePCAP/handshakes" or
+    // "/BruceRFID". Empty sdDataDir → legacy root paths ("/BruceRFID").
+    // Does not relocate bruce.conf (always /bruce.conf).
+    String dataPath(const String &relative) const;
+    String configFilePath() const { return "/bruce.conf"; }
+    // Applies value, creates the directory tree when non-empty, saves conf.
+    // Returns false if the path is invalid or directories cannot be created.
+    bool setSdDataDir(const String &value);
+    void validateSdDataDirValue();
+    // Normalize/validate a candidate without mutating sdDataDir. Empty out = ok (legacy root).
+    bool normalizeSdDataDir(String &value) const;
 
     // UI Color
     void setUiColor(uint16_t primary, uint16_t *secondary = nullptr, uint16_t *background = nullptr);

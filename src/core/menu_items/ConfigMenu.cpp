@@ -205,6 +205,7 @@ void ConfigMenu::advancedMenu() {
                  if (name.length() > 0 && name != "\x1B") bruceConfigPins.setBleName(name);
              }                                                     },
             {"Network Creds",   [this]() { setNetworkCredsMenu(); }},
+            {"SD Data Dir",     [this]() { setSdDataDirMenu(); }   },
             {"Factory Reset",
              []() {
                  // Confirmation dialog for destructive action
@@ -233,6 +234,23 @@ void ConfigMenu::advancedMenu() {
         if (selected == -1 || selected == localOptions.size() - 1) { return; }
         // Menu rebuilds after each action
     }
+}
+
+/*********************************************************************
+**  Function: setSdDataDirMenu
+**  Optional SD/LittleFS data root. Empty = legacy root layout (#2162).
+**********************************************************************/
+void ConfigMenu::setSdDataDirMenu() {
+    String current = bruceConfig.sdDataDir;
+    String value = keyboard(current, 48, "SD data dir (empty=root)");
+    if (value == "\x1B") return; // cancelled
+    value.trim();
+    if (!bruceConfig.setSdDataDir(value)) {
+        displayError("Invalid path or mkdir failed", true);
+        return;
+    }
+    String shown = bruceConfig.sdDataDir.length() ? bruceConfig.sdDataDir : String("(root)");
+    displaySuccess("sdDataDir: " + shown, true);
 }
 /*********************************************************************
 **  Function: powerMenu

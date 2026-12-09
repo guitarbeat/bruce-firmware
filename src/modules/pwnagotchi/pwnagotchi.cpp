@@ -11,6 +11,7 @@
 #include <map>
 #include <set>
 #include <vector>
+#include <globals.h>
 
 // ============================================================================
 // Pwnagotchi-style state machine for Brucegotchi
@@ -330,12 +331,12 @@ void brucegotchi_start() {
     FS *handshakeFs = nullptr;
     if (setupSdCard()) {
         isLittleFS = false;
-        if (!SD.exists("/BrucePCAP")) SD.mkdir("/BrucePCAP");
-        if (!SD.exists("/BrucePCAP/handshakes")) SD.mkdir("/BrucePCAP/handshakes");
+        if (!SD.exists(bruceConfig.dataPath("BrucePCAP"))) SD.mkdir(bruceConfig.dataPath("BrucePCAP"));
+        if (!SD.exists(bruceConfig.dataPath("BrucePCAP/handshakes"))) SD.mkdir(bruceConfig.dataPath("BrucePCAP/handshakes"));
         handshakeFs = &SD;
     } else {
-        if (!LittleFS.exists("/BrucePCAP")) LittleFS.mkdir("/BrucePCAP");
-        if (!LittleFS.exists("/BrucePCAP/handshakes")) LittleFS.mkdir("/BrucePCAP/handshakes");
+        if (!LittleFS.exists(bruceConfig.dataPath("BrucePCAP"))) LittleFS.mkdir(bruceConfig.dataPath("BrucePCAP"));
+        if (!LittleFS.exists(bruceConfig.dataPath("BrucePCAP/handshakes"))) LittleFS.mkdir(bruceConfig.dataPath("BrucePCAP/handshakes"));
         isLittleFS = true;
         handshakeFs = &LittleFS;
     }

@@ -2224,7 +2224,7 @@ void saveHandshakeToFile(const HandshakeCapture &hs) {
     FS *fs = nullptr;
     if (!getFsStorage(fs)) return;
 
-    if (!fs->exists("/BrucePCAP/handshakes")) { fs->mkdir("/BrucePCAP/handshakes"); }
+    if (!fs->exists(bruceConfig.dataPath("BrucePCAP/handshakes"))) { fs->mkdir(bruceConfig.dataPath("BrucePCAP/handshakes")); }
 
     char macStr[18];
     snprintf(
@@ -2239,7 +2239,7 @@ void saveHandshakeToFile(const HandshakeCapture &hs) {
         hs.bssid[5]
     );
 
-    String filename = "/BrucePCAP/handshakes/HS_" + String(macStr) + "_" + hs.ssid + ".pcap";
+    String filename = bruceConfig.dataPath("BrucePCAP/handshakes/HS_") + String(macStr) + "_" + hs.ssid + ".pcap";
     filename.replace(" ", "_");
     filename.replace("*", "");
 
@@ -3232,8 +3232,8 @@ void karma_setup() {
                          {"Handshakes",
                  [&]() {
                               FS *fs;
-                              if (getFsStorage(fs) && fs->exists("/BrucePCAP/handshakes")) {
-                                  loopSD(*fs, false, "PCAP", "/BrucePCAP/handshakes");
+                              if (getFsStorage(fs) && fs->exists(bruceConfig.dataPath("BrucePCAP/handshakes"))) {
+                                  loopSD(*fs, false, "PCAP", bruceConfig.dataPath("BrucePCAP/handshakes"));
                               } else {
                                   displayTextLine("No handshakes yet");
                                   delay(1000);

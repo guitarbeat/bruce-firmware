@@ -17,6 +17,7 @@
 #endif
 #include "PN532.h"
 #include "RFID2.h"
+#include <globals.h>
 
 #define NDEF_DATA_SIZE 100
 #define SCAN_DUMP_SIZE 5
@@ -713,15 +714,15 @@ void TagOMatic::save_scan_result() {
 
     String filename = "scan_result";
 
-    if (!(*fs).exists("/BruceRFID")) (*fs).mkdir("/BruceRFID");
-    if (!(*fs).exists("/BruceRFID/Scans")) (*fs).mkdir("/BruceRFID/Scans");
-    if ((*fs).exists("/BruceRFID/Scans/" + filename + ".rfidscan")) {
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID"));
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID/Scans"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID/Scans"));
+    if ((*fs).exists(bruceConfig.dataPath("BruceRFID/Scans/") + filename + ".rfidscan")) {
         int i = 1;
         filename += "_";
-        while ((*fs).exists("/BruceRFID/Scans/" + filename + String(i) + ".rfidscan")) i++;
+        while ((*fs).exists(bruceConfig.dataPath("BruceRFID/Scans/") + filename + String(i) + ".rfidscan")) i++;
         filename += String(i);
     }
-    File file = (*fs).open("/BruceRFID/Scans/" + filename + ".rfidscan", FILE_WRITE);
+    File file = (*fs).open(bruceConfig.dataPath("BruceRFID/Scans/") + filename + ".rfidscan", FILE_WRITE);
 
     if (!file) { return; }
 
@@ -834,7 +835,7 @@ String TagOMatic::save_file_headless(const String &filename) {
 
     if (result == RFIDInterface::SUCCESS) {
         // Build and return path
-        return "/BruceRFID/" + filename + ".rfid";
+        return bruceConfig.dataPath("BruceRFID/") + filename + ".rfid";
     }
 
     return ""; // Error
@@ -849,7 +850,7 @@ int TagOMatic::load_file_headless(const String &filename) {
     String fname = filename;
     if (!fname.endsWith(".rfid")) { fname += ".rfid"; }
 
-    String filepath = "/BruceRFID/" + fname;
+    String filepath = bruceConfig.dataPath("BruceRFID/") + fname;
 
     if (!(*fs).exists(filepath)) {
         return RFIDInterface::TAG_NOT_PRESENT; // File not found
