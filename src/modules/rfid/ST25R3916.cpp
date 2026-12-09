@@ -1429,7 +1429,7 @@ int ST25R3916::load() {
     FS *fs;
     if (!getFsStorage(fs)) return FAILURE;
 
-    String filepath = loopSD(*fs, true, "RFID|NFC", "/BruceRFID");
+    String filepath = loopSD(*fs, true, "RFID|NFC", bruceConfig.dataPath("BruceRFID"));
     if (filepath.length() == 0) return FAILURE;
 
     return loadFromFile(filepath);
@@ -2049,7 +2049,7 @@ int ST25R3916::saveFlipper(const String &filename) {
     FS *fs;
     if (!getFsStorage(fs)) return FAILURE;
 
-    File file = createNewFile(fs, "/BruceRFID", filename + ".nfc");
+    File file = createNewFile(fs, bruceConfig.dataPath("BruceRFID"), filename + ".nfc");
     if (!file) return FAILURE;
 
     String devType = ntagVariant.length() ? ntagVariant : printableUID.picc_type;
@@ -2093,7 +2093,7 @@ int ST25R3916::save(const String &filename) {
     FS *fs;
     if (!getFsStorage(fs)) return FAILURE;
 
-    File file = createNewFile(fs, "/BruceRFID", filename + ".rfid");
+    File file = createNewFile(fs, bruceConfig.dataPath("BruceRFID"), filename + ".rfid");
     if (!file) return FAILURE;
 
     file.println("Filetype: Bruce RFID File");
@@ -2756,7 +2756,7 @@ int ST25R3916::_saveMifareClassicFlipper(const String &filename) {
     FS *fs;
     if (!getFsStorage(fs)) return FAILURE;
 
-    File file = createNewFile(fs, "/BruceRFID", filename + ".nfc");
+    File file = createNewFile(fs, bruceConfig.dataPath("BruceRFID"), filename + ".nfc");
     if (!file) return FAILURE;
 
     String type = mfcType.length() ? mfcType : "1K";

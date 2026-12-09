@@ -36,6 +36,9 @@ bool createFolder(FS fs, String path);
 
 bool folderExists(FS fs, String path);
 
+// Create each segment of an absolute path (e.g. "/device/bruce"). No-op for "" or "/".
+bool ensureFsDir(FS &fs, const String &path);
+
 String readLineFromFile(File myFile);
 
 String readSmallFile(FS &fs, const String &filepath);

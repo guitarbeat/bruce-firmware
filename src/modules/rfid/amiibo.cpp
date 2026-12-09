@@ -9,6 +9,7 @@
 #include "amiibo.h"
 #include "core/display.h"
 #include "core/mykeyboard.h"
+#include <globals.h>
 
 Amiibo::Amiibo() { setup(); }
 
@@ -125,8 +126,8 @@ bool Amiibo::openDumpFile() {
         return false;
     }
 
-    if (!(*fs).exists("/BruceRFID")) (*fs).mkdir("/BruceRFID");
-    filepath = loopSD(*fs, true, "RFID|NFC", "/BruceRFID");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID"));
+    filepath = loopSD(*fs, true, "RFID|NFC", bruceConfig.dataPath("BruceRFID"));
     file = fs->open(filepath, FILE_READ);
 
     if (!file) {

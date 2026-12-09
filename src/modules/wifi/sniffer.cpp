@@ -82,8 +82,9 @@ SemaphoreHandle_t handshakeMutex = nullptr;
 StaticSemaphore_t handshakeMutexBuffer;
 std::set<BeaconList> registeredBeacons;
 std::set<String> SavedHS; // Saves the MAC of beacon HS detected in the session
-String filename = "/BrucePCAP/" + (String)FILENAME + ".pcap";
-String deauthFilename = "/BrucePCAP/deauth_0.pcap";
+// Filled when a capture starts (after bruceConfig is loaded).
+String filename = "";
+String deauthFilename = "";
 int deauthFileIndex = 0;
 int rawFileIndex = 0;
 std::map<uint64_t, String> beaconSsidCache;
@@ -361,8 +362,8 @@ static void commitHandshakeCapture(
     const wifi_promiscuous_pkt_t *liveFrame
 ) {
     if (hasCompleteHandshake(apKey)) { return; }
-    if (!Fs.exists("/BrucePCAP")) { Fs.mkdir("/BrucePCAP"); }
-    if (!Fs.exists("/BrucePCAP/handshakes")) { Fs.mkdir("/BrucePCAP/handshakes"); }
+    if (!Fs.exists(bruceConfig.dataPath("BrucePCAP"))) { Fs.mkdir(bruceConfig.dataPath("BrucePCAP")); }
+    if (!Fs.exists(bruceConfig.dataPath("BrucePCAP/handshakes"))) { Fs.mkdir(bruceConfig.dataPath("BrucePCAP/handshakes")); }
 
     registerHandshakeRecord(filePath);
 
@@ -563,7 +564,7 @@ static bool handshakeFileExists(const String &path) { return handshakeRecordExis
 static String buildHandshakePath(const uint8_t *mac, const char *ssid) {
     // Always prefix with the MAC (unique per AP), then append the SSID when
     // it's known: HS_{MAC}_{SSID}.pcap, or HS_{MAC}.pcap when unresolved.
-    String path = "/BrucePCAP/handshakes/HS_";
+    String path = bruceConfig.dataPath("BrucePCAP/handshakes/HS_");
     path += macToHex(mac);
     if (ssid && ssid[0] != '\0') {
         path += '_';
@@ -827,17 +828,17 @@ static void unlockFileMutex() {
 }
 
 static void ensureDirectories(FS &Fs) {
-    if (!Fs.exists("/BrucePCAP")) { Fs.mkdir("/BrucePCAP"); }
-    if (!Fs.exists("/BrucePCAP/handshakes")) { Fs.mkdir("/BrucePCAP/handshakes"); }
+    if (!Fs.exists(bruceConfig.dataPath("BrucePCAP"))) { Fs.mkdir(bruceConfig.dataPath("BrucePCAP")); }
+    if (!Fs.exists(bruceConfig.dataPath("BrucePCAP/handshakes"))) { Fs.mkdir(bruceConfig.dataPath("BrucePCAP/handshakes")); }
 }
 
 static void openDeauthFile(FS &Fs) {
     ensureDirectories(Fs);
     closeDeauthFile();
-    deauthFilename = "/BrucePCAP/deauth_" + String(deauthFileIndex) + ".pcap";
+    deauthFilename = bruceConfig.dataPath("BrucePCAP/deauth_") + String(deauthFileIndex) + ".pcap";
     while (Fs.exists(deauthFilename)) {
         deauthFileIndex++;
-        deauthFilename = "/BrucePCAP/deauth_" + String(deauthFileIndex) + ".pcap";
+        deauthFilename = bruceConfig.dataPath("BrucePCAP/deauth_") + String(deauthFileIndex) + ".pcap";
     }
     if (lockFileMutex(pdMS_TO_TICKS(200))) {
         _deauth_file = Fs.open(deauthFilename, FILE_WRITE);
@@ -1132,10 +1133,10 @@ void event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, voi
 void openFile(FS &Fs) {
     ensureDirectories(Fs);
     closeRawFile();
-    filename = "/BrucePCAP/" + (String)FILENAME + String(rawFileIndex) + ".pcap";
+    filename = bruceConfig.dataPath("BrucePCAP/") + (String)FILENAME + String(rawFileIndex) + ".pcap";
     while (Fs.exists(filename)) {
         rawFileIndex++;
-        filename = "/BrucePCAP/" + (String)FILENAME + String(rawFileIndex) + ".pcap";
+        filename = bruceConfig.dataPath("BrucePCAP/") + (String)FILENAME + String(rawFileIndex) + ".pcap";
     }
     if (lockFileMutex(pdMS_TO_TICKS(200))) {
         _pcap_file = Fs.open(filename, FILE_WRITE);

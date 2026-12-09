@@ -14,6 +14,7 @@
 #include <MFRC522DriverSPI.h>
 #include <MFRC522Hack.h>
 #include <algorithm>
+#include <globals.h>
 
 #define RFID2_I2C_ADDRESS 0x28
 #define WS1850S_VERSION 0x15
@@ -233,7 +234,7 @@ int RFID2::load() {
     FS *fs;
 
     if (!getFsStorage(fs)) return FAILURE;
-    filepath = loopSD(*fs, true, "RFID|NFC", "/BruceRFID");
+    filepath = loopSD(*fs, true, "RFID|NFC", bruceConfig.dataPath("BruceRFID"));
     file = fs->open(filepath, FILE_READ);
 
     if (!file) { return FAILURE; }
@@ -268,14 +269,14 @@ int RFID2::save(const String &filename) {
     if (!getFsStorage(fs)) return FAILURE;
 
     String fname = filename;
-    if (!(*fs).exists("/BruceRFID")) (*fs).mkdir("/BruceRFID");
-    if ((*fs).exists("/BruceRFID/" + fname + ".rfid")) {
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID"));
+    if ((*fs).exists(bruceConfig.dataPath("BruceRFID/") + fname + ".rfid")) {
         int i = 1;
         fname += "_";
-        while ((*fs).exists("/BruceRFID/" + fname + String(i) + ".rfid")) i++;
+        while ((*fs).exists(bruceConfig.dataPath("BruceRFID/") + fname + String(i) + ".rfid")) i++;
         fname += String(i);
     }
-    File file = (*fs).open("/BruceRFID/" + fname + ".rfid", FILE_WRITE);
+    File file = (*fs).open(bruceConfig.dataPath("BruceRFID/") + fname + ".rfid", FILE_WRITE);
 
     if (!file) { return FAILURE; }
 

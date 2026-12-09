@@ -595,7 +595,7 @@ static uint8_t pick_channel(void) {
 // of the radio: SD runs on its own SPI bus, the dump engine only owns the
 // SRAM bank between capture and hand-back.
 // ---------------------------------------------------------------------------
-static const char *IQ_DIR = "/BruceIQ";
+static String iqDir() { return bruceConfig.dataPath("BruceIQ"); }
 
 // Convert one bank of raw words to CS16 bytes in chunks; returns bytes written
 // or 0 on failure. buf must hold 2 * CHUNK words * 4 bytes.
@@ -646,10 +646,11 @@ static void run_iq_record(void) {
         return;
     }
 
-    SD.mkdir(IQ_DIR);
+    String dir = iqDir();
+    SD.mkdir(dir);
     String path;
     for (int i = 1; i < 1000; i++) {
-        path = String(IQ_DIR) + "/iq_" + String(i) + ".cs16";
+        path = dir + "/iq_" + String(i) + ".cs16";
         if (!SD.exists(path)) break;
         path = "";
     }

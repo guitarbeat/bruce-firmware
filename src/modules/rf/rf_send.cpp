@@ -8,6 +8,7 @@
 #include "protocols/rf_protocol_engine.h"
 #include "protocols/rf_registry.h"
 #include "rf_utils.h"
+#include <globals.h>
 
 #define CLOSE_MENU 3
 #define MAIN_MENU 4
@@ -49,7 +50,7 @@ void sendCustomRF() {
     returnToMenu = false;
     filepath = "";
 
-    String startPath = "/BruceRF";
+    String startPath = bruceConfig.dataPath("BruceRF");
 
     while (!returnToMenu) {
         num_steps_keeloq = 1;

@@ -465,16 +465,16 @@ void capture_handshake(const String &tssid, const String &mac, uint8_t channel) 
     if (setupSdCard()) {
         fs = &SD;
         isLittleFS = false;
-        if (!SD.exists("/BrucePCAP/handshakes")) {
-            SD.mkdir("/BrucePCAP");
-            SD.mkdir("/BrucePCAP/handshakes");
+        if (!SD.exists(bruceConfig.dataPath("BrucePCAP/handshakes"))) {
+            SD.mkdir(bruceConfig.dataPath("BrucePCAP"));
+            SD.mkdir(bruceConfig.dataPath("BrucePCAP/handshakes"));
         }
     } else {
         fs = &LittleFS;
         isLittleFS = true;
-        if (!LittleFS.exists("/BrucePCAP/handshakes")) {
-            LittleFS.mkdir("/BrucePCAP");
-            LittleFS.mkdir("/BrucePCAP/handshakes");
+        if (!LittleFS.exists(bruceConfig.dataPath("BrucePCAP/handshakes"))) {
+            LittleFS.mkdir(bruceConfig.dataPath("BrucePCAP"));
+            LittleFS.mkdir(bruceConfig.dataPath("BrucePCAP/handshakes"));
         }
     }
 

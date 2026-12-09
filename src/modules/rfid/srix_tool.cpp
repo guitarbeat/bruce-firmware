@@ -11,6 +11,7 @@
 #include "core/mykeyboard.h"
 #include "core/settings.h"
 #include <vector>
+#include <globals.h>
 
 #define TAG_TIMEOUT_MS 100
 #define TAG_MAX_ATTEMPTS 5
@@ -599,11 +600,11 @@ void SRIXTool::save_file() {
     }
 
     // Create directory if it does not exist
-    if (!(*fs).exists("/BruceRFID")) (*fs).mkdir("/BruceRFID");
-    if (!(*fs).exists("/BruceRFID/SRIX")) (*fs).mkdir("/BruceRFID/SRIX");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID"));
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID/SRIX"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID/SRIX"));
 
     // Check if the file already exists and add number
-    String filepath = "/BruceRFID/SRIX/" + filename;
+    String filepath = bruceConfig.dataPath("BruceRFID/SRIX/") + filename;
     if ((*fs).exists(filepath + ".srix")) {
         int i = 1;
         while ((*fs).exists(filepath + "_" + String(i) + ".srix")) i++;
@@ -667,17 +668,17 @@ void SRIXTool::load_file() {
     }
 
     // Verify that the directory exists
-    if (!(*fs).exists("/BruceRFID/SRIX")) {
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID/SRIX"))) {
         displayError("No dumps found!");
         delay(1500);
-        displayError("Folder /BruceRFID/SRIX missing");
+        displayError("Folder BruceRFID/SRIX missing");
         delay(2000);
         set_state(IDLE_MODE);
         return;
     }
 
     // List all .srix files in the directory
-    File dir = (*fs).open("/BruceRFID/SRIX");
+    File dir = (*fs).open(bruceConfig.dataPath("BruceRFID/SRIX"));
     if (!dir || !dir.isDirectory()) {
         displayError("Cannot open SRIX folder!");
         delay(1500);
@@ -714,7 +715,7 @@ void SRIXTool::load_file() {
 
     options = {};
     for (const String &fname : fileList) {
-        options.emplace_back(fname, [this, fname, fs]() { load_file_data(fs, "/BruceRFID/SRIX/" + fname); });
+        options.emplace_back(fname, [this, fname, fs]() { load_file_data(fs, bruceConfig.dataPath("BruceRFID/SRIX/") + fname); });
     }
     options.emplace_back("Cancel", [this]() { set_state(IDLE_MODE); });
 
@@ -823,7 +824,7 @@ void SRIXTool::load_file_data(FS *fs, const String &filepath) {
     String filename = filepath;
     int lastSlash = filename.lastIndexOf('/');
     if (lastSlash >= 0) {
-        filename = filename.substring(lastSlash + 1); // Remove "/BruceRFID/SRIX/"
+        filename = filename.substring(lastSlash + 1); // Remove bruceConfig.dataPath("BruceRFID/SRIX/")
     }
 
     current_state = LOAD_MODE;
@@ -1072,11 +1073,11 @@ String SRIXTool::save_file_headless(const String &filename) {
     if (!getFsStorage(fs)) return "";
 
     // Create directories if needed
-    if (!(*fs).exists("/BruceRFID")) (*fs).mkdir("/BruceRFID");
-    if (!(*fs).exists("/BruceRFID/SRIX")) (*fs).mkdir("/BruceRFID/SRIX");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID"));
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID/SRIX"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID/SRIX"));
 
     // Build filepath
-    String filepath = "/BruceRFID/SRIX/" + filename;
+    String filepath = bruceConfig.dataPath("BruceRFID/SRIX/") + filename;
     if (!filename.endsWith(".srix")) filepath += ".srix";
 
     // Handle existing file
@@ -1133,7 +1134,7 @@ int SRIXTool::load_file_headless(const String &filename) {
     if (!getFsStorage(fs)) return -1;
 
     // Build filepath
-    String filepath = "/BruceRFID/SRIX/" + filename;
+    String filepath = bruceConfig.dataPath("BruceRFID/SRIX/") + filename;
     if (!filename.endsWith(".srix")) filepath += ".srix";
 
     if (!(*fs).exists(filepath)) return -2; // File not found

@@ -14,6 +14,7 @@
 #include "current_year.h"
 #include "modules/ble/ble_common.h"
 #include <cctype>
+#include <globals.h>
 
 #define MAX_WAIT 5000
 
@@ -226,11 +227,11 @@ void Wardriving::scanWiFiBLE() {
 
     if (filename == "") create_filename();
 
-    if (!(*fs).exists("/BruceWardriving")) (*fs).mkdir("/BruceWardriving");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceWardriving"))) (*fs).mkdir(bruceConfig.dataPath("BruceWardriving"));
 
     bool is_new_file = false;
-    if (!(*fs).exists("/BruceWardriving/" + filename)) is_new_file = true;
-    File file = (*fs).open("/BruceWardriving/" + filename, is_new_file ? FILE_WRITE : FILE_APPEND);
+    if (!(*fs).exists(bruceConfig.dataPath("BruceWardriving/") + filename)) is_new_file = true;
+    File file = (*fs).open(bruceConfig.dataPath("BruceWardriving/") + filename, is_new_file ? FILE_WRITE : FILE_APPEND);
 
     if (!file) {
         padprintln("Failed to open file for writing");
@@ -448,10 +449,10 @@ void Wardriving::loadAlertMACs() {
     FS *fs;
     if (!getFsStorage(fs)) return;
 
-    if (!(*fs).exists("/BruceWardriving")) (*fs).mkdir("/BruceWardriving");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceWardriving"))) (*fs).mkdir(bruceConfig.dataPath("BruceWardriving"));
 
-    if ((*fs).exists("/BruceWardriving/alert.txt")) {
-        File alertFile = (*fs).open("/BruceWardriving/alert.txt", FILE_READ);
+    if ((*fs).exists(bruceConfig.dataPath("BruceWardriving/alert.txt"))) {
+        File alertFile = (*fs).open(bruceConfig.dataPath("BruceWardriving/alert.txt"), FILE_READ);
         if (alertFile) {
             while (alertFile.available()) {
                 String line = alertFile.readStringUntil('\n');
@@ -467,7 +468,7 @@ void Wardriving::loadAlertMACs() {
         }
     } else {
         // Create sample alert file
-        File alertFile = (*fs).open("/BruceWardriving/alert.txt", FILE_WRITE);
+        File alertFile = (*fs).open(bruceConfig.dataPath("BruceWardriving/alert.txt"), FILE_WRITE);
         if (alertFile) {
             alertFile.println("# Alert MAC addresses - one per line");
             alertFile.println("# Lines starting with # are comments");

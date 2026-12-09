@@ -14,9 +14,9 @@
  */
 class MifareKeysManager {
 public:
-    // Constants
-    static constexpr const char *KEYS_PATH = "/BruceRFID/keys.conf";
-    static constexpr const char *KEYS_DIR = "/BruceRFID";
+    // Resolved via BruceConfig::dataPath so optional sdDataDir nests RFID keys.
+    static String keysPath();
+    static String keysDir();
 
     // Core operations (work directly on provided std::set reference)
     static void ensureLoaded(std::set<String> &keys);
