@@ -2098,19 +2098,19 @@ void key_input_from_string(const String &text) {
 // DUCKY_KEYBOARD - Interactive keyboard mode (USB or BLE)
 // ============================================================================
 
-// SNOFLAKE_HID_SUPER_V1
-extern "C" void snoflakeHidKeyboardMode(bool) __attribute__((weak));
-extern "C" bool snoflakeHidSuperDown() __attribute__((weak));
+// HID_SUPER_KEY
+extern "C" void superKeyHidKeyboardMode(bool) __attribute__((weak));
+extern "C" bool superKeyHidSuperDown() __attribute__((weak));
 
 void ducky_keyboard(HIDInterface *&hid, bool ble) {
     String _mymsg = "";
     keyStroke key;
     long debounce = millis();
-    const bool snoflakeHidHooks =
-        snoflakeHidKeyboardMode != nullptr && snoflakeHidSuperDown != nullptr;
-    bool snoflakeHidModeStarted = false;
-    bool snoflakeGuiDownSent = false;
-    bool snoflakeBleWasConnected = !ble;
+    const bool superKeyHidHooks =
+        superKeyHidKeyboardMode != nullptr && superKeyHidSuperDown != nullptr;
+    bool superKeyHidModeStarted = false;
+    bool superKeyGuiDownSent = false;
+    bool superKeyBleWasConnected = !ble;
 
     // Double cleanup before starting
     if (ble) safeCleanupDuckyBLE(hid);
@@ -2132,9 +2132,9 @@ void ducky_keyboard(HIDInterface *&hid, bool ble) {
     }
 
 #if defined(HAS_KEYBOARD)
-    if (snoflakeHidHooks) {
-        snoflakeHidKeyboardMode(true);
-        snoflakeHidModeStarted = true;
+    if (superKeyHidHooks) {
+        superKeyHidKeyboardMode(true);
+        superKeyHidModeStarted = true;
     }
 #endif
 
@@ -2156,31 +2156,31 @@ void ducky_keyboard(HIDInterface *&hid, bool ble) {
 
     while (1) {
 #if defined(HAS_KEYBOARD)
-        if (snoflakeHidModeStarted && ble && (!hid || !hid->isConnected())) {
-            if (snoflakeBleWasConnected && hid) hid->releaseAll();
-            snoflakeBleWasConnected = false;
+        if (superKeyHidModeStarted && ble && (!hid || !hid->isConnected())) {
+            if (superKeyBleWasConnected && hid) hid->releaseAll();
+            superKeyBleWasConnected = false;
             key = _getKeyPress();
             if (key.pressed && key.fn && key.exit_key) break;
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
 
-        if (snoflakeHidModeStarted && ble && !snoflakeBleWasConnected) {
-            snoflakeBleWasConnected = true;
-            snoflakeGuiDownSent = false;
+        if (superKeyHidModeStarted && ble && !superKeyBleWasConnected) {
+            superKeyBleWasConnected = true;
+            superKeyGuiDownSent = false;
         }
 
         key = _getKeyPress();
 
-        if (snoflakeHidModeStarted) {
-            const bool superDown = snoflakeHidSuperDown();
+        if (superKeyHidModeStarted) {
+            const bool superDown = superKeyHidSuperDown();
 
-            if (superDown && !snoflakeGuiDownSent) {
+            if (superDown && !superKeyGuiDownSent) {
                 hid->press(KEY_LEFT_GUI);
-                snoflakeGuiDownSent = true;
-            } else if (!superDown && snoflakeGuiDownSent) {
+                superKeyGuiDownSent = true;
+            } else if (!superDown && superKeyGuiDownSent) {
                 hid->release(KEY_LEFT_GUI);
-                snoflakeGuiDownSent = false;
+                superKeyGuiDownSent = false;
             }
         }
 
@@ -2191,14 +2191,14 @@ void ducky_keyboard(HIDInterface *&hid, bool ble) {
         const bool isExitKey = key.fn && key.exit_key;
         const bool acceptKey =
             key.pressed &&
-            (snoflakeHidModeStarted
+            (superKeyHidModeStarted
                 ? (isExitKey || (hasKeyPayload && millis() - debounce > 50))
                 : (millis() - debounce > 200));
 
         if (acceptKey) {
-            if (snoflakeHidModeStarted && key.fn && key.exit_key) break;
+            if (superKeyHidModeStarted && key.fn && key.exit_key) break;
 
-            if (snoflakeHidModeStarted) {
+            if (superKeyHidModeStarted) {
                 if (key.alt) hid->press(KEY_LEFT_ALT);
                 if (key.ctrl) hid->press(KEY_LEFT_CTRL);
 
@@ -2215,7 +2215,7 @@ void ducky_keyboard(HIDInterface *&hid, bool ble) {
                 else for (char k : key.word) hid->press(k);
 
                 hid->releaseAll();
-                snoflakeGuiDownSent = false;
+                superKeyGuiDownSent = false;
             } else {
                 if (key.alt) hid->press(KEY_LEFT_ALT);
                 if (key.ctrl) hid->press(KEY_LEFT_CTRL);
@@ -2351,9 +2351,9 @@ void ducky_keyboard(HIDInterface *&hid, bool ble) {
     }
 EXIT:
 #if defined(HAS_KEYBOARD)
-    if (snoflakeHidModeStarted) {
+    if (superKeyHidModeStarted) {
         if (hid) hid->releaseAll();
-        snoflakeHidKeyboardMode(false);
+        superKeyHidKeyboardMode(false);
     }
 #endif
     if (ble) safeCleanupDuckyBLE(hid);

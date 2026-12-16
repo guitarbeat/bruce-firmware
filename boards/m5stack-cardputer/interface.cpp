@@ -31,48 +31,48 @@ bool caps_lock = false;
 constexpr unsigned long TCA8418_REPEAT_START_MS = 350;
 constexpr unsigned long TCA8418_REPEAT_MS = 150;
 
-// SNOFLAKE_HID_SUPER_V1
+// HID_SUPER_KEY
 namespace {
-volatile bool snoflakeHidKeyboardActive = false;
-volatile bool snoflakeOptPressed = false;
-bool snoflakeG0LastRaw = false;
-bool snoflakeG0Stable = false;
-bool snoflakeG0IgnoreUntilRelease = false;
-unsigned long snoflakeG0ChangedAt = 0;
+volatile bool superKeyHidKeyboardActive = false;
+volatile bool superKeyOptPressed = false;
+bool superKeyG0LastRaw = false;
+bool superKeyG0Stable = false;
+bool superKeyG0IgnoreUntilRelease = false;
+unsigned long superKeyG0ChangedAt = 0;
 }
 
-extern "C" void snoflakeHidKeyboardMode(bool enabled) {
-    snoflakeHidKeyboardActive = enabled;
-    snoflakeOptPressed = false;
-    snoflakeG0LastRaw = (digitalRead(0) == LOW);
-    snoflakeG0Stable = false;
-    snoflakeG0ChangedAt = millis();
-    snoflakeG0IgnoreUntilRelease = snoflakeG0LastRaw;
+extern "C" void superKeyHidKeyboardMode(bool enabled) {
+    superKeyHidKeyboardActive = enabled;
+    superKeyOptPressed = false;
+    superKeyG0LastRaw = (digitalRead(0) == LOW);
+    superKeyG0Stable = false;
+    superKeyG0ChangedAt = millis();
+    superKeyG0IgnoreUntilRelease = superKeyG0LastRaw;
     SelPress = false;
 }
 
-extern "C" bool snoflakeHidSuperDown() {
+extern "C" bool superKeyHidSuperDown() {
     const bool raw = (digitalRead(0) == LOW);
     const unsigned long now = millis();
 
-    if (snoflakeG0IgnoreUntilRelease) {
+    if (superKeyG0IgnoreUntilRelease) {
         if (!raw) {
-            snoflakeG0IgnoreUntilRelease = false;
-            snoflakeG0LastRaw = false;
-            snoflakeG0Stable = false;
-            snoflakeG0ChangedAt = now;
+            superKeyG0IgnoreUntilRelease = false;
+            superKeyG0LastRaw = false;
+            superKeyG0Stable = false;
+            superKeyG0ChangedAt = now;
         }
-        return snoflakeOptPressed;
+        return superKeyOptPressed;
     }
 
-    if (raw != snoflakeG0LastRaw) {
-        snoflakeG0LastRaw = raw;
-        snoflakeG0ChangedAt = now;
-    } else if ((unsigned long)(now - snoflakeG0ChangedAt) >= 15) {
-        snoflakeG0Stable = raw;
+    if (raw != superKeyG0LastRaw) {
+        superKeyG0LastRaw = raw;
+        superKeyG0ChangedAt = now;
+    } else if ((unsigned long)(now - superKeyG0ChangedAt) >= 15) {
+        superKeyG0Stable = raw;
     }
 
-    return snoflakeOptPressed || snoflakeG0Stable;
+    return superKeyOptPressed || superKeyG0Stable;
 }
 
 int handleSpecialKeys(uint8_t row, uint8_t col, bool pressed);
@@ -317,19 +317,19 @@ void InputHandler(void) {
     bool arrow_ry = false;
     bool arrow_le = false;
     const bool g0Pressed = (digitalRead(0) == LOW);
-    if (!g0Pressed && snoflakeG0IgnoreUntilRelease) {
-        snoflakeG0IgnoreUntilRelease = false;
-        snoflakeG0LastRaw = false;
-        snoflakeG0Stable = false;
-        snoflakeG0ChangedAt = millis();
+    if (!g0Pressed && superKeyG0IgnoreUntilRelease) {
+        superKeyG0IgnoreUntilRelease = false;
+        superKeyG0LastRaw = false;
+        superKeyG0Stable = false;
+        superKeyG0ChangedAt = millis();
     }
-    if (!UseTCA8418 && millis() - tm < 200 && !LongPress && !snoflakeHidKeyboardActive) return;
+    if (!UseTCA8418 && millis() - tm < 200 && !LongPress && !superKeyHidKeyboardActive) return;
 
     if (g0Pressed) { // GPIO0 button, shoulder button
         tm = millis();
-        if (snoflakeHidKeyboardActive) {
+        if (superKeyHidKeyboardActive) {
             AnyKeyPress = true;
-        } else if (!snoflakeG0IgnoreUntilRelease) {
+        } else if (!superKeyG0IgnoreUntilRelease) {
             if (!wakeUpScreen()) yield();
             else return;
             SelPress = true;
@@ -366,7 +366,7 @@ void InputHandler(void) {
 
                 const uint8_t physicalKey =
                     static_cast<uint8_t>(_key_value_map[row][col].value_first);
-                if (physicalKey == KEY_OPT) snoflakeOptPressed = pressed;
+                if (physicalKey == KEY_OPT) superKeyOptPressed = pressed;
                 if (wakeUpScreen()) continue;
 
                 AnyKeyPress = true;
@@ -436,7 +436,7 @@ void InputHandler(void) {
 
                 if (!pressed) continue;
 
-                if (gui && !snoflakeHidKeyboardActive) {
+                if (gui && !superKeyHidKeyboardActive) {
                     key.gui = true;
                     key.modifier_keys.emplace_back(KEY_OPT);
                     key.hid_keys.emplace_back(KEY_OPT);
@@ -473,7 +473,7 @@ void InputHandler(void) {
                     keyVal == KEY_OPT || keyVal == KEY_LEFT_ALT || keyVal == KEY_LEFT_CTRL ||
                     keyVal == KEY_LEFT_SHIFT;
                 if (keyVal != 0xFF && !hidModifier && !sel && !del &&
-                    (snoflakeHidKeyboardActive || (!gui && !alt && !ctrl))) {
+                    (superKeyHidKeyboardActive || (!gui && !alt && !ctrl))) {
                     if (fn_key_pressed && arrow_up) key.word.emplace_back(0xDA);
                     else if (fn_key_pressed && arrow_dw) key.word.emplace_back(0xD9);
                     else if (fn_key_pressed && arrow_ry) key.word.emplace_back(0xD7);
@@ -543,8 +543,8 @@ void InputHandler(void) {
         tm = now;
     } else {
         Keyboard.update();
-        if (snoflakeHidKeyboardActive) {
-            snoflakeOptPressed = Keyboard.isPressed() && Keyboard.keysState().opt;
+        if (superKeyHidKeyboardActive) {
+            superKeyOptPressed = Keyboard.isPressed() && Keyboard.keysState().opt;
         }
         if (Keyboard.isPressed()) {
             tm = millis();
