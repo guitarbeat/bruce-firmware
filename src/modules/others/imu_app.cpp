@@ -3,8 +3,7 @@
 #if HAS_BMI270
 
 #include "core/display.h"
-#include "core/ui/ui.h"
-#include "core/ui/ui_i18n.h"
+#include "imu_ui_shim.h"
 #include "modules/imu/imu.h"
 #include <math.h>
 
