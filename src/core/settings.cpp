@@ -889,7 +889,7 @@ void setClock() {
              bruceConfig.setClock24Hr(!bruceConfig.clock24hr);
              returnToMenu = true;
          }                                                          },
-        {("1s Clock Refresh " + String(bruceConfig.statusBarFastRefresh ? "On" : "Off")).c_str(),
+        {String("1s Clock Refresh ") + (bruceConfig.statusBarFastRefresh ? "On" : "Off"),
          [&]() {
              bruceConfig.setStatusBarFastRefresh(!bruceConfig.statusBarFastRefresh);
              returnToMenu = true;
