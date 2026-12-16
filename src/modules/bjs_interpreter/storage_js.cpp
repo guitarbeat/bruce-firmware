@@ -176,7 +176,7 @@ JSValue native_storageRename(JSContext *ctx, JSValue *this_val, int argc, JSValu
     if (!oldPath.startsWith("/")) oldPath = "/" + oldPath;
     if (!nPath.startsWith("/")) nPath = "/" + nPath;
 
-    bool success = (oldFileParams.fs)->rename(oldPath, nPath);
+    bool success = (oldFileParams.fs)->rename(oldPath, js_resolve_bruce_path(nPath));
     return JS_NewBool(success);
 }
 

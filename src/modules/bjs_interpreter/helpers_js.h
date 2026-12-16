@@ -24,6 +24,7 @@ struct FileParamsJS {
     bool exist;
     u_int8_t paramOffset;
 };
+String js_resolve_bruce_path(const String &path);
 FileParamsJS
 js_get_path_from_params(JSContext *ctx, JSValue *argv, bool checkIfexist = true, bool legacy = false);
 

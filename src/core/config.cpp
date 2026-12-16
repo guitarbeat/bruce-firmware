@@ -3,6 +3,21 @@
 #include "sd_functions.h"
 #include <algorithm>
 
+namespace {
+constexpr const char *configTempPath = "/bruce.conf.tmp";
+constexpr const char *sdConfigBackupPath = "/bruce.conf.prev";
+
+bool stageConfig(FS &fs, const JsonDocument &jsonDoc) {
+    File file = fs.open(configTempPath, FILE_WRITE);
+    if (!file) return false;
+
+    const size_t written = serializeJsonPretty(jsonDoc, file);
+    file.close();
+    File staged = fs.open(configTempPath);
+    return staged && written == measureJsonPretty(jsonDoc) && staged.size() == written;
+}
+} // namespace
+
 JsonDocument BruceConfig::toJson() const {
     JsonDocument jsonDoc;
     JsonObject setting = jsonDoc.to<JsonObject>();
@@ -111,8 +126,16 @@ bool BruceConfig::normalizeSdDataDir(String &value) const {
     if (!value.startsWith("/")) value = "/" + value;
     while (value.length() > 1 && value.endsWith("/")) value.remove(value.length() - 1);
 
-    if (value.indexOf("..") >= 0 || value.indexOf("//") >= 0 || value == "/" || value.length() > 64) {
+    if (value.indexOf("..") >= 0 || value.indexOf("//") >= 0 || value.indexOf("/./") >= 0 ||
+        value.endsWith("/.") || value == "/" || value.length() > 64) {
         return false;
+    }
+
+    const int slash = value.indexOf('/', 1);
+    const String topLevel = slash < 0 ? value : value.substring(0, slash);
+    const char *reservedPaths[] = {"/bruce.conf", "/brucePins.conf", configTempPath, sdConfigBackupPath};
+    for (const char *reserved : reservedPaths) {
+        if (topLevel.equalsIgnoreCase(reserved)) return false;
     }
     return true;
 }
@@ -124,26 +147,25 @@ bool BruceConfig::setSdDataDir(const String &value) {
         return false;
     }
 
+    if (!ensureFsDir(LittleFS, next)) return false;
+    if (setupSdCard() && !ensureFsDir(SD, next)) return false;
+
     String previous = sdDataDir;
     sdDataDir = next;
-
-    if (sdDataDir.length() > 0) {
-        if (!ensureFsDir(LittleFS, sdDataDir)) {
-            log_e("Failed to create sdDataDir '%s' on LittleFS", sdDataDir.c_str());
-            sdDataDir = previous;
-            return false;
-        }
-        // When SD is available, require the tree there too (getFsStorage prefers SD).
-        if (sdcardMounted || setupSdCard()) {
-            if (!ensureFsDir(SD, sdDataDir)) {
-                log_e("Failed to create sdDataDir '%s' on SD", sdDataDir.c_str());
-                sdDataDir = previous;
-                return false;
-            }
-        }
+    if (!writeLocalConfig()) {
+        sdDataDir = previous;
+        return false;
+    }
+    if (!syncConfigToSd()) {
+        sdDataDir = previous;
+        writeLocalConfig();
+        return false;
     }
 
-    saveFile();
+    if (previous != sdDataDir) {
+        mifareKeys.clear();
+        _mifareKeysLoaded = false;
+    }
     return true;
 }
 
@@ -170,7 +192,7 @@ void BruceConfig::fromFile(bool checkFS) {
     // Authoritative conf is always at FS root. Nested candidates are read-only
     // migration fallbacks (e.g. early #2162 dogfood); next saveFile() rewrites root.
     String confPath;
-    const char *candidates[] = {"/bruce.conf", "/Bruce/bruce.conf", "/bruce/bruce.conf"};
+    const char *candidates[] = {"/bruce.conf", sdConfigBackupPath, "/Bruce/bruce.conf", "/bruce/bruce.conf"};
     for (const char *c : candidates) {
         if (fs->exists(c)) {
             confPath = c;
@@ -179,7 +201,8 @@ void BruceConfig::fromFile(bool checkFS) {
     }
     if (confPath.length() == 0) {
         log_i("Config file not found. Creating default config");
-        return saveFile();
+        saveFile();
+        return;
     }
 
     File file;
@@ -520,6 +543,9 @@ void BruceConfig::fromFile(bool checkFS) {
     }
 
     validateConfig();
+    ensureFsDir(LittleFS, sdDataDir);
+    if (fs == &SD) ensureFsDir(SD, sdDataDir);
+
     // Always persist to root after load so a nested migration copy does not stay authoritative.
     if (count > 0 || confPath != "/bruce.conf") saveFile();
 
@@ -527,31 +553,42 @@ void BruceConfig::fromFile(bool checkFS) {
 }
 
 void BruceConfig::saveFile() {
-    FS *fs = &LittleFS;
     validateSdDataDirValue();
+    if (writeLocalConfig()) syncConfigToSd();
+}
+
+bool BruceConfig::writeLocalConfig() {
     JsonDocument jsonDoc = toJson();
-    // Conf always lives at root so copyToFs (basename-only) and reboot discovery stay reliable.
-    const String confPath = "/bruce.conf";
-
-    if (sdDataDir.length() > 0) ensureFsDir(*fs, sdDataDir);
-
-    File file = fs->open(confPath, FILE_WRITE);
-    if (!file) {
-        log_e("Failed to open config file");
-        file.close();
-        return;
-    };
-
     serializeJsonPretty(jsonDoc, Serial);
-    if (serializeJsonPretty(jsonDoc, file) < 5) log_e("Failed to write config file");
-    else log_i("config file written successfully");
+    if (stageConfig(LittleFS, jsonDoc) && LittleFS.rename(configTempPath, configFilePath())) return true;
 
-    file.close();
+    log_e("Failed to write config file");
+    LittleFS.remove(configTempPath);
+    return false;
+}
 
-    if (setupSdCard()) {
-        if (sdDataDir.length() > 0) ensureFsDir(SD, sdDataDir);
-        copyToFs(LittleFS, SD, confPath, false);
+bool BruceConfig::syncConfigToSd() {
+    if (!setupSdCard()) return true;
+    const String confPath = configFilePath();
+    if (stageConfig(SD, toJson())) {
+        // FAT rename requires a free destination. Keep the old file recoverable across the rename.
+        bool ready = true;
+        if (SD.exists(confPath)) {
+            ready = (!SD.exists(sdConfigBackupPath) || SD.remove(sdConfigBackupPath)) &&
+                    SD.rename(confPath, sdConfigBackupPath);
+        }
+        if (ready && SD.rename(configTempPath, confPath)) {
+            if (SD.exists(sdConfigBackupPath)) SD.remove(sdConfigBackupPath);
+            return true;
+        }
+        if (!SD.exists(confPath) && SD.exists(sdConfigBackupPath)) {
+            SD.rename(sdConfigBackupPath, confPath);
+        }
     }
+
+    log_e("Failed to sync config file to SD");
+    SD.remove(configTempPath);
+    return false;
 }
 
 void BruceConfig::factoryReset() {
@@ -562,7 +599,8 @@ void BruceConfig::factoryReset() {
     fs->rename("/Bruce/bruce.conf", "/Bruce/bak.bruce.conf");
     fs->rename("/bruce/bruce.conf", "/bruce/bak.bruce.conf");
     if (setupSdCard()) {
-        SD.rename(confPath, bakPath);
+        const String activePath = SD.exists(confPath) ? confPath : String(sdConfigBackupPath);
+        if (SD.rename(activePath, bakPath) && SD.exists(sdConfigBackupPath)) SD.remove(sdConfigBackupPath);
         SD.rename("/Bruce/bruce.conf", "/Bruce/bak.bruce.conf");
         SD.rename("/bruce/bruce.conf", "/bruce/bak.bruce.conf");
     }

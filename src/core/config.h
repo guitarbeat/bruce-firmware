@@ -124,6 +124,8 @@ public:
 
 private:
     bool _mifareKeysLoaded = false;
+    bool writeLocalConfig();
+    bool syncConfigToSd();
 
 public:
 
@@ -142,7 +144,7 @@ public:
     String dataPath(const String &relative) const;
     String configFilePath() const { return "/bruce.conf"; }
     // Applies value, creates the directory tree when non-empty, saves conf.
-    // Returns false if the path is invalid or directories cannot be created.
+    // Returns false if validation, directory creation, or saving fails.
     bool setSdDataDir(const String &value);
     void validateSdDataDirValue();
     // Normalize/validate a candidate without mutating sdDataDir. Empty out = ok (legacy root).

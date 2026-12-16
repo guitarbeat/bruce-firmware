@@ -246,7 +246,7 @@ void ConfigMenu::setSdDataDirMenu() {
     if (value == "\x1B") return; // cancelled
     value.trim();
     if (!bruceConfig.setSdDataDir(value)) {
-        displayError("Invalid path or mkdir failed", true);
+        displayError("Could not set data directory", true);
         return;
     }
     String shown = bruceConfig.sdDataDir.length() ? bruceConfig.sdDataDir : String("(root)");

@@ -59,7 +59,7 @@ uint32_t settingsCallback(cmd *c) {
         }
         String next = (setting_value == "root" || setting_value == ".") ? String("") : setting_value;
         if (!bruceConfig.setSdDataDir(next)) {
-            serialDevice->println("Failed to set sdDataDir (invalid path or mkdir failed)");
+            serialDevice->println("Failed to set sdDataDir (invalid path or storage error)");
             return false;
         }
         String shown = bruceConfig.sdDataDir.length() ? bruceConfig.sdDataDir : String("(root)");

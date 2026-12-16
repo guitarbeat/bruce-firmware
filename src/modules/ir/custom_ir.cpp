@@ -240,12 +240,10 @@ void otherIRcodes() {
         return;
     }
 
-    // select a file to tx
-    if (!(*fs).exists(bruceConfig.dataPath("BruceIR"))) (*fs).mkdir(bruceConfig.dataPath("BruceIR"));
-
-    // startPath: remember the last visited folder so the user lands back there
-    // after pressing back in the command list
+    // Prefer the shared SD library while preserving access to saved IR recordings.
     String startPath = bruceConfig.dataPath("BruceIR");
+    if (fs == &SD && fs->exists("/Shared/ir")) startPath = "/Shared/ir";
+    else if (!fs->exists(startPath)) fs->mkdir(startPath);
 
     while (true) {
         filepath = loopSD(*fs, true, "IR", startPath);
