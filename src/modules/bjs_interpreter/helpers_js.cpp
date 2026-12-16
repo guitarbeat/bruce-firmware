@@ -267,6 +267,16 @@ JSValue js_fill(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
     return *this_val;
 }
 
+// The downloaded App Store uses absolute paths for these Bruce-managed folders.
+String js_resolve_bruce_path(const String &path) {
+    if (bruceConfig.sdDataDir.isEmpty()) return path;
+    if (path == "/BruceAppStore" || path.startsWith("/BruceAppStore/") ||
+        path == "/BruceJS" || path.startsWith("/BruceJS/")) {
+        return bruceConfig.dataPath(path);
+    }
+    return path;
+}
+
 FileParamsJS js_get_path_from_params(JSContext *ctx, JSValue *argv, bool checkIfexist, bool legacy) {
     FileParamsJS filePath;
     filePath.fs = &LittleFS;
@@ -319,6 +329,7 @@ FileParamsJS js_get_path_from_params(JSContext *ctx, JSValue *argv, bool checkIf
             if (s) { filePath.path = s; }
         }
 
+        filePath.path = js_resolve_bruce_path(filePath.path);
         if (sdcardMounted && SD.exists(filePath.path)) {
             filePath.fs = &SD;
         } else {
@@ -332,6 +343,8 @@ FileParamsJS js_get_path_from_params(JSContext *ctx, JSValue *argv, bool checkIf
         const char *s = JS_ToCString(ctx, argv[1], &buf);
         if (s) { filePath.path = s; }
     }
+
+    if (fsParam == "sd" || fsParam == "littlefs") filePath.path = js_resolve_bruce_path(filePath.path);
 
     /* existence check */
     if (checkIfexist) { filePath.exist = filePath.fs->exists(filePath.path); }
