@@ -117,7 +117,7 @@ unsigned long previousMillis = millis();
 int prog_handler; // 0 - Flash, 1 - LittleFS, 3 - Download
 String cachedPassword = "";
 int8_t interpreter_state = -1;
-bool sdcardMounted = false;
+std::atomic_bool sdcardMounted{false};
 bool gpsConnected = false;
 
 // wifi globals
@@ -163,6 +163,7 @@ volatile int tftHeight = TFT_WIDTH;
 
 #include "core/bus_HAL.h"
 #include "core/display.h"
+#include "core/epaper.h"
 #include "core/led_control.h"
 #include "core/mykeyboard.h"
 #include "core/sd_functions.h"
@@ -421,6 +422,11 @@ void init_clock() {
 void init_led() {
 #ifdef HAS_RGB_LED
     beginLed();
+#if defined(BRUCE_LED_MASTER_TOGGLE)
+    // Reaper: the rear red LED rail follows its own toggle (independent of the
+    // WS2812 chain); this runs after ioExpander.init() lit it.
+    applyBackLed(bruceConfig.backLedEnabled);
+#endif
 #endif
 }
 
@@ -495,6 +501,7 @@ void setup() {
     // bruceConfig is not read yet.. just to show something on screen due to long boot time
     tft.setTextColor(TFT_PURPLE, TFT_BLACK);
     tft.drawCentreString("Booting", tft.width() / 2, tft.height() / 2, 1);
+    epaperStartRefreshTask(); // e-paper only: pushes the framebuffer to the glass (core/epaper.h)
     RAM_LOG("first-display-elem"); // first element drawn on screen
 
     _pre_storage_gpio();
@@ -509,19 +516,13 @@ void setup() {
 
     RAM_LOG("before-wifi-init"); // largest contiguous internal block here gates Wi-Fi/BLE
 
-    // Set WiFi country to avoid warnings and ensure max power
-    const wifi_country_t country = {
-        .cc = "US",
-        .schan = 1,
-        .nchan = 14,
-#ifdef CONFIG_ESP_PHY_MAX_TX_POWER
-        .max_tx_power = CONFIG_ESP_PHY_MAX_TX_POWER, // 20
-#endif
-        .policy = WIFI_COUNTRY_POLICY_MANUAL
-    };
-
-    esp_wifi_set_max_tx_power(80); // 80 translates to 20dBm
-    esp_wifi_set_country(&country);
+    // Wi-Fi is initialized on demand, so at this point the driver doesn't exist yet and
+    // esp_wifi_set_country() would fail with ESP_ERR_WIFI_NOT_INIT. Apply the country every time
+    // the Arduino core (re)initializes the driver; modules that call esp_wifi_init() directly
+    // call applyWifiCountry() themselves.
+    WiFi.onEvent(
+        [](arduino_event_id_t, arduino_event_info_t) { applyWifiCountry(); }, ARDUINO_EVENT_WIFI_READY
+    );
 
     // Some GPIO Settings (such as CYD's brightness control must be set after tft and sdcard)
     _post_setup_gpio();

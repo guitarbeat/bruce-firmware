@@ -18,6 +18,7 @@
 #include "modules/wifi/clients.h"
 #include "modules/wifi/deauther.h"
 #include "modules/wifi/scan_hosts.h"
+#include "modules/rssi/rssi_tracker.h"
 #if !defined(LITE_VERSION)
 #include "modules/ethernet/ARPoisoner.h"
 #include "modules/ethernet/DHCPStarvation.h"
@@ -245,7 +246,7 @@ ScanHostMenu:
     }
     addOptionToMainMenu();
 
-    loopOptions(options);
+    if (loopOptions(options) < 0) return; // Esc exits instead of reopening the list
     options.clear();
 
     if (!returnToMenu) goto ScanHostMenu;
@@ -288,6 +289,14 @@ void ARPScanner::afterScanOptions(const Host &host) {
              HostInfo(
                  host, wifiConnected
              ); // At this point we are sure that if user use WiFi is connected for sure
+         }},
+        {"Track signal",
+         [=]() {
+             if (!wifiConnected) {
+                 displayError("Signal tracking needs WiFi", true);
+             } else {
+                 rssiTrackWifi(host.hostname, host.mac, host.ip);
+             }
          }},
 #ifndef LITE_VERSION
         {"SSH Connect", lambdaHelper(ssh_setup, host.ip.toString())},

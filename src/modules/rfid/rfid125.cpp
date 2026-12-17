@@ -251,14 +251,14 @@ bool RFID125::write_file(const String &filename) {
     if (!getFsStorage(fs)) return false;
 
     String fname = filename;
-    if (!(*fs).exists("/BruceRFID")) (*fs).mkdir("/BruceRFID");
-    if ((*fs).exists("/BruceRFID/" + fname + ".rfidlf")) {
+    if (!(*fs).exists(bruceConfig.dataPath("BruceRFID"))) (*fs).mkdir(bruceConfig.dataPath("BruceRFID"));
+    if ((*fs).exists(bruceConfig.dataPath("BruceRFID/") + fname + ".rfidlf")) {
         int i = 1;
         fname += "_";
-        while ((*fs).exists("/BruceRFID/" + fname + String(i) + ".rfidlf")) i++;
+        while ((*fs).exists(bruceConfig.dataPath("BruceRFID/") + fname + String(i) + ".rfidlf")) i++;
         fname += String(i);
     }
-    File file = (*fs).open("/BruceRFID/" + fname + ".rfidlf", FILE_WRITE);
+    File file = (*fs).open(bruceConfig.dataPath("BruceRFID/") + fname + ".rfidlf", FILE_WRITE);
 
     if (!file) { return false; }
 

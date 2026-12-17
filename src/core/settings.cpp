@@ -117,10 +117,21 @@ int gsetRotation(bool set) {
 void setBrightnessMenu() {
     returnToMenu = false;
 
+    // The slider sits in the middle of the screen, i.e. inside the touch zone
+    // that touchHeatMap() maps to SelPress. Without this, grabbing the knob
+    // would set SelPress and the loop would immediately apply + exit. Disable
+    // body-zone reading while this menu is open (footer zones still work), same
+    // as loopOptions() does for tap-to-select menus.
+    bool prevTouchZoneOutsideFooterEnabled = touchZoneOutsideFooterEnabled;
+    touchZoneOutsideFooterEnabled = false;
+
     int original = bruceConfig.bright;
     int val = (bruceConfig.bright / 5) * 5;
     if (val > 100) val = 100;
-    if (val < 0) val = 0;
+    // Never let the slider reach 0: a saved 0 leaves the screen (almost) dark
+    // with no visible UI to raise it again, which looks like a freeze. The
+    // serial CLI already clamps the same way.
+    if (val < 1) val = 1;
 
     const int lineHeight = FM * LH;
     const int hintHeight = FP * LH;
@@ -195,7 +206,7 @@ void setBrightnessMenu() {
                 int newVal = ((clampedX - trackX) * 100 + trackW / 2) / trackW;
                 newVal = (newVal / 5) * 5;
                 if (newVal > 100) newVal = 100;
-                if (newVal < 0) newVal = 0;
+                if (newVal < 1) newVal = 1;
                 if (newVal != val) {
                     val = newVal;
                     redraw = true;
@@ -211,7 +222,7 @@ void setBrightnessMenu() {
         }
         if (check(PrevPress)) {
             val -= 5;
-            if (val < 0) val = 0;
+            if (val < 1) val = 1;
             redraw = true;
         }
         if (check(SelPress)) {
@@ -224,6 +235,7 @@ void setBrightnessMenu() {
         }
         vTaskDelay(pdMS_TO_TICKS(1));
     }
+    touchZoneOutsideFooterEnabled = prevTouchZoneOutsideFooterEnabled;
     tft.fillScreen(bruceConfig.bgColor);
 }
 
@@ -452,7 +464,7 @@ void setCustomUIColorSettingMenu(
         return false;
     };
 
-    static uint16_t colorStorage[32];
+    static uint16_t colorStorage[64]; // green channel builds 33 entries (0 + 32 odd steps)
     int selectedIndex = 0;
     int i = 0;
     int index = 0;
@@ -876,11 +888,16 @@ void setClock() {
         {(bruceConfig.clock24hr ? "24-Hour Format" : "12-Hour Format"),          [&]() {
              bruceConfig.setClock24Hr(!bruceConfig.clock24hr);
              returnToMenu = true;
-         }                                                          }
+         }                                                          },
+        {String("1s Clock Refresh ") + (bruceConfig.statusBarFastRefresh ? "On" : "Off"),
+         [&]() {
+             bruceConfig.setStatusBarFastRefresh(!bruceConfig.statusBarFastRefresh);
+             returnToMenu = true;
+         }                                                     }
     };
 
     addOptionToMainMenu();
-    loopOptions(options);
+    if (loopOptions(options) < 0) return; // Esc cancels without starting the NTP branch
 
     if (returnToMenu) return;
 
@@ -985,6 +1002,7 @@ void setClock() {
 
         hr = loopOptions(options, MENU_TYPE_SUBMENU, "Set Hour");
         options.clear();
+        if (hr < 0) return; // Esc cancels manual time set
 
         for (int i = 0; i < 60; i++) {
             String tmp = String(i < 10 ? "0" : "") + String(i);
@@ -993,13 +1011,14 @@ void setClock() {
 
         mn = loopOptions(options, MENU_TYPE_SUBMENU, "Set Minute");
         options.clear();
+        if (mn < 0) return; // Esc cancels manual time set
 
         options = {
             {"AM", [&]() { am = 0; } },
             {"PM", [&]() { am = 12; }},
         };
 
-        loopOptions(options);
+        if (loopOptions(options) < 0) return; // Esc cancels manual time set
 
 #if defined(HAS_RTC)
         TimeStruct.Hours = hr + am;
@@ -1172,7 +1191,7 @@ void setIrTxRepeats() {
     };
     addOptionToMainMenu();
 
-    loopOptions(options);
+    if (loopOptions(options) < 0) return; // Esc leaves without changing repeats
 
     if (returnToMenu) return;
 
@@ -1551,6 +1570,7 @@ void setSPIPinsMenu(BruceConfigPins::SPIPins &value) {
     BruceConfigPins::SPIPins points = value;
 
 RELOAD:
+    opt = 0;
     options = {
         {String("SCK =" + String(points.sck)).c_str(), [&]() { opt = 1; }},
         {String("MISO=" + String(points.miso)).c_str(), [&]() { opt = 2; }},
@@ -1562,7 +1582,7 @@ RELOAD:
         {"Main Menu", [&]() { opt = 0; }},
     };
 
-    loopOptions(options);
+    if (loopOptions(options) < 0) return; // Esc leaves without saving
     if (opt == 0) return;
     else if (opt == 7) {
         if (changed) {
@@ -1583,7 +1603,7 @@ RELOAD:
             String tmp = String(i);
             options.push_back({tmp.c_str(), [i, &sel]() { sel = (gpio_num_t)i; }});
         }
-        loopOptions(options, index);
+        if (loopOptions(options, index) < 0) goto RELOAD; // Esc keeps the old pin
         options.clear();
         if (opt == 1) points.sck = sel;
         else if (opt == 2) points.miso = sel;
@@ -1606,6 +1626,7 @@ void setUARTPinsMenu(BruceConfigPins::UARTPins &value) {
     BruceConfigPins::UARTPins points = value;
 
 RELOAD:
+    opt = 0;
     options = {
         {String("RX = " + String(points.rx)).c_str(), [&]() { opt = 1; }},
         {String("TX = " + String(points.tx)).c_str(), [&]() { opt = 2; }},
@@ -1613,7 +1634,7 @@ RELOAD:
         {"Main Menu", [&]() { opt = 0; }},
     };
 
-    loopOptions(options);
+    if (loopOptions(options) < 0) return; // Esc leaves without saving
     if (opt == 0) return;
     else if (opt == 7) {
         if (changed) {
@@ -1630,7 +1651,7 @@ RELOAD:
             String tmp = String(i);
             options.push_back({tmp.c_str(), [i, &sel]() { sel = (gpio_num_t)i; }});
         }
-        loopOptions(options, index);
+        if (loopOptions(options, index) < 0) goto RELOAD; // Esc keeps the old pin
         options.clear();
         if (opt == 1) points.rx = sel;
         else if (opt == 2) points.tx = sel;
@@ -1658,6 +1679,7 @@ void setI2CPinsMenu(BruceConfigPins::I2CPins &value) {
     BruceConfigPins::I2CPins points = value;
 
 RELOAD:
+    opt = 0;
     options = {
         {String("SDA = " + String(points.sda)).c_str(), [&]() { opt = 1; }},
         {String("SCL = " + String(points.scl)).c_str(), [&]() { opt = 2; }},
@@ -1665,7 +1687,7 @@ RELOAD:
         {"Main Menu", [&]() { opt = 0; }},
     };
 
-    loopOptions(options);
+    if (loopOptions(options) < 0) return; // Esc leaves without saving
     if (opt == 0) return;
     else if (opt == 7) {
         if (changed) {
@@ -1682,7 +1704,7 @@ RELOAD:
             String tmp = String(i);
             options.push_back({tmp.c_str(), [i, &sel]() { sel = (gpio_num_t)i; }});
         }
-        loopOptions(options, index);
+        if (loopOptions(options, index) < 0) goto RELOAD; // Esc keeps the old pin
         options.clear();
         if (opt == 1) points.sda = sel;
         else if (opt == 2) points.scl = sel;
@@ -1701,6 +1723,7 @@ void setSpeakerPinsMenu(BruceConfigPins::SpeakerPins &value) {
     BruceConfigPins::SpeakerPins points = value;
 
 RELOAD:
+    opt = 0;
     options = {
         {String("BCLK=" + String(points.bclk)).c_str(), [&]() { opt = 1; }},
         {String("WCLK=" + String(points.ws)).c_str(), [&]() { opt = 2; }},
@@ -1710,7 +1733,7 @@ RELOAD:
         {"Main Menu", [&]() { opt = 0; }},
     };
 
-    loopOptions(options);
+    if (loopOptions(options) < 0) return; // Esc leaves without saving
     if (opt == 0) return;
     else if (opt == 7) {
         if (changed) {
@@ -1729,7 +1752,7 @@ RELOAD:
             String tmp = String(i);
             options.push_back({tmp.c_str(), [i, &sel]() { sel = (gpio_num_t)i; }});
         }
-        loopOptions(options, index);
+        if (loopOptions(options, index) < 0) goto RELOAD; // Esc keeps the old pin
         options.clear();
         if (opt == 1) points.bclk = sel;
         else if (opt == 2) points.ws = sel;
@@ -1750,6 +1773,7 @@ void setMicPinsMenu(BruceConfigPins::MicPins &value) {
     BruceConfigPins::MicPins points = value;
 
 RELOAD:
+    opt = 0;
     {
         const char *typeName = points.type == MIC_TYPE_I2S_PHILIPS ? "I2S Philips"
                                : points.type == MIC_TYPE_I2S_MSB   ? "I2S MSB"
@@ -1764,7 +1788,7 @@ RELOAD:
         };
     }
 
-    loopOptions(options);
+    if (loopOptions(options) < 0) return; // Esc leaves without saving
     if (opt == 0) return;
     else if (opt == 7) {
         if (changed) {
@@ -1777,7 +1801,7 @@ RELOAD:
             {"I2S MSB",     [&]() { points.type = MIC_TYPE_I2S_MSB; }    },
             {"I2S Philips", [&]() { points.type = MIC_TYPE_I2S_PHILIPS; }},
         };
-        loopOptions(options, points.type);
+        if (loopOptions(options, points.type) < 0) goto RELOAD; // Esc keeps the old type
         options.clear();
         changed = true;
         goto RELOAD;
@@ -1792,7 +1816,7 @@ RELOAD:
             String tmp = String(i);
             options.push_back({tmp.c_str(), [i, &sel]() { sel = (gpio_num_t)i; }});
         }
-        loopOptions(options, index);
+        if (loopOptions(options, index) < 0) goto RELOAD; // Esc keeps the old pin
         options.clear();
         if (opt == 2) points.clk = sel;
         else if (opt == 3) points.ws = sel;
@@ -1832,12 +1856,13 @@ void setTheme() {
              bruceConfig.removeTheme();
              bruceConfig.themePath = "";
              bruceConfig.theme.fs = 0;
-             bruceConfig.secColor = DEFAULT_SECCOLOR;
-             bruceConfig.bgColor = TFT_BLACK;
-             bruceConfig.setUiColor(DEFAULT_PRICOLOR);
+             uint16_t secColor = DEFAULT_BOOT_SECCOLOR;
+             uint16_t bgColor = DEFAULT_BGCOLOR;
+             bruceConfig.setUiColor(DEFAULT_PRICOLOR, &secColor, &bgColor);
 #ifdef HAS_RGB_LED
              bruceConfig.ledBright = 50;
              bruceConfig.ledColor = 0x960064;
+             bruceConfig.ledEnabled = 1;
              bruceConfig.ledEffect = 0;
              bruceConfig.ledEffectSpeed = 5;
              bruceConfig.ledEffectDirection = 1;
@@ -1851,7 +1876,7 @@ void setTheme() {
     if (setupSdCard()) {
         options.insert(options.begin(), {"SD Card", [&]() { fs = &SD; }});
     }
-    loopOptions(options);
+    if (loopOptions(options) < 0) return; // Esc cancels
     if (fs == nullptr) return;
 
     String filepath = loopSD(*fs, true, "JSON");
@@ -1898,7 +1923,7 @@ bool appStoreInstalled() {
         return false;
     }
 
-    return fs->exists("/BruceJS/Tools/App Store.bin");
+    return fs->exists(bruceConfig.dataPath("BruceJS/Tools/App Store.bin"));
 }
 
 #include <HTTPClient.h>
@@ -1916,16 +1941,16 @@ void installAppStoreJS() {
         return;
     }
 
-    if (!fs->exists("/BruceJS")) {
-        if (!fs->mkdir("/BruceJS")) {
-            displayWarning("Failed to create /BruceJS directory", true);
+    if (!fs->exists(bruceConfig.dataPath("BruceJS"))) {
+        if (!fs->mkdir(bruceConfig.dataPath("BruceJS"))) {
+            displayWarning("Failed to create BruceJS directory", true);
             return;
         }
     }
 
-    if (!fs->exists("/BruceJS/Tools")) {
-        if (!fs->mkdir("/BruceJS/Tools")) {
-            displayWarning("Failed to create /BruceJS/Tools directory", true);
+    if (!fs->exists(bruceConfig.dataPath("BruceJS/Tools"))) {
+        if (!fs->mkdir(bruceConfig.dataPath("BruceJS/Tools"))) {
+            displayWarning("Failed to create BruceJS/Tools directory", true);
             return;
         }
     }
@@ -1939,7 +1964,7 @@ void installAppStoreJS() {
         return;
     }
 
-    File file = fs->open("/BruceJS/Tools/App Store.bin", FILE_WRITE);
+    File file = fs->open(bruceConfig.dataPath("BruceJS/Tools/App Store.bin"), FILE_WRITE);
     if (!file) {
         displayWarning("Failed to save App Store", true);
         return;
@@ -1949,8 +1974,8 @@ void installAppStoreJS() {
     file.close();
 
     // Check for old App Store.js and delete if found
-    if (fs->exists("/BruceJS/Tools/App Store.js")) {
-        fs->remove("/BruceJS/Tools/App Store.js");
+    if (fs->exists(bruceConfig.dataPath("BruceJS/Tools/App Store.js"))) {
+        fs->remove(bruceConfig.dataPath("BruceJS/Tools/App Store.js"));
     }
 
     displaySuccess("App Store installed", true);

@@ -422,7 +422,7 @@ void IrRead::save_device() {
             {"LittleFS", [&]() { fs = &LittleFS; }},
         };
 
-        loopOptions(options);
+        if (loopOptions(options) < 0) return; // Esc cancels the save
     } else if (sdCardAvailable) {
         fs = &SD;
     } else if (littleFsAvailable) {
@@ -482,9 +482,9 @@ String IrRead::loop_headless(int max_loops) {
 bool IrRead::write_file(String filename, FS *fs) {
     if (fs == nullptr) return false;
 
-    if (!(*fs).exists("/BruceIR")) (*fs).mkdir("/BruceIR");
+    if (!(*fs).exists(bruceConfig.dataPath("BruceIR"))) (*fs).mkdir(bruceConfig.dataPath("BruceIR"));
 
-    while ((*fs).exists("/BruceIR/" + filename + ".ir")) {
+    while ((*fs).exists(bruceConfig.dataPath("BruceIR/") + filename + ".ir")) {
         int ch = 1;
         int i = 1;
 
@@ -497,15 +497,15 @@ bool IrRead::write_file(String filename, FS *fs) {
             {"Change name",   [&]() { ch = 3; }},
         };
 
-        loopOptions(options);
+        if (loopOptions(options) < 0) return false; // Esc cancels saving
 
         switch (ch) {
             case 1:
                 filename += "_";
-                while ((*fs).exists("/BruceIR/" + filename + String(i) + ".ir")) i++;
+                while ((*fs).exists(bruceConfig.dataPath("BruceIR/") + filename + String(i) + ".ir")) i++;
                 filename += String(i);
                 break;
-            case 2: (*fs).remove("/BruceIR/" + filename + ".ir"); break;
+            case 2: (*fs).remove(bruceConfig.dataPath("BruceIR/") + filename + ".ir"); break;
             case 3:
                 filename = keyboard(filename, 30, "File name:");
                 if (filename == "\x1B") return false;
@@ -514,7 +514,7 @@ bool IrRead::write_file(String filename, FS *fs) {
         }
     }
 
-    File file = (*fs).open("/BruceIR/" + filename + ".ir", FILE_WRITE);
+    File file = (*fs).open(bruceConfig.dataPath("BruceIR/") + filename + ".ir", FILE_WRITE);
 
     if (!file) { return false; }
 

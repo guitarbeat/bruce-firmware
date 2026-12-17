@@ -31,6 +31,50 @@ bool caps_lock = false;
 constexpr unsigned long TCA8418_REPEAT_START_MS = 350;
 constexpr unsigned long TCA8418_REPEAT_MS = 150;
 
+// HID_SUPER_KEY
+namespace {
+volatile bool superKeyHidKeyboardActive = false;
+volatile bool superKeyOptPressed = false;
+bool superKeyG0LastRaw = false;
+bool superKeyG0Stable = false;
+bool superKeyG0IgnoreUntilRelease = false;
+unsigned long superKeyG0ChangedAt = 0;
+}
+
+extern "C" void superKeyHidKeyboardMode(bool enabled) {
+    superKeyHidKeyboardActive = enabled;
+    superKeyOptPressed = false;
+    superKeyG0LastRaw = (digitalRead(0) == LOW);
+    superKeyG0Stable = false;
+    superKeyG0ChangedAt = millis();
+    superKeyG0IgnoreUntilRelease = superKeyG0LastRaw;
+    SelPress = false;
+}
+
+extern "C" bool superKeyHidSuperDown() {
+    const bool raw = (digitalRead(0) == LOW);
+    const unsigned long now = millis();
+
+    if (superKeyG0IgnoreUntilRelease) {
+        if (!raw) {
+            superKeyG0IgnoreUntilRelease = false;
+            superKeyG0LastRaw = false;
+            superKeyG0Stable = false;
+            superKeyG0ChangedAt = now;
+        }
+        return superKeyOptPressed;
+    }
+
+    if (raw != superKeyG0LastRaw) {
+        superKeyG0LastRaw = raw;
+        superKeyG0ChangedAt = now;
+    } else if ((unsigned long)(now - superKeyG0ChangedAt) >= 15) {
+        superKeyG0Stable = raw;
+    }
+
+    return superKeyOptPressed || superKeyG0Stable;
+}
+
 int handleSpecialKeys(uint8_t row, uint8_t col, bool pressed);
 void mapRawKeyToPhysical(uint8_t rawValue, uint8_t &row, uint8_t &col);
 
@@ -45,7 +89,7 @@ char getKeyChar(uint8_t row, uint8_t col) {
 }
 
 int handleSpecialKeys(uint8_t row, uint8_t col, bool pressed) {
-    char keyVal = _key_value_map[row][col].value_first;
+    uint8_t keyVal = static_cast<uint8_t>(_key_value_map[row][col].value_first);
     switch (keyVal) {
         case 0xFF:
             fn_key_pressed = pressed;
@@ -272,14 +316,25 @@ void InputHandler(void) {
     bool arrow_dw = false;
     bool arrow_ry = false;
     bool arrow_le = false;
-    if (!UseTCA8418 && millis() - tm < 200 && !LongPress) return;
+    const bool g0Pressed = (digitalRead(0) == LOW);
+    if (!g0Pressed && superKeyG0IgnoreUntilRelease) {
+        superKeyG0IgnoreUntilRelease = false;
+        superKeyG0LastRaw = false;
+        superKeyG0Stable = false;
+        superKeyG0ChangedAt = millis();
+    }
+    if (!UseTCA8418 && millis() - tm < 200 && !LongPress && !superKeyHidKeyboardActive) return;
 
-    if (digitalRead(0) == LOW) { // GPIO0 button, shoulder button
+    if (g0Pressed) { // GPIO0 button, shoulder button
         tm = millis();
-        if (!wakeUpScreen()) yield();
-        else return;
-        SelPress = true;
-        AnyKeyPress = true;
+        if (superKeyHidKeyboardActive) {
+            AnyKeyPress = true;
+        } else if (!superKeyG0IgnoreUntilRelease) {
+            if (!wakeUpScreen()) yield();
+            else return;
+            SelPress = true;
+            AnyKeyPress = true;
+        }
     }
 
     if (UseTCA8418) {
@@ -308,6 +363,10 @@ void InputHandler(void) {
                 uint8_t row, col;
                 mapRawKeyToPhysical(value, row, col);
                 if (row >= 4 || col >= 14) continue;
+
+                const uint8_t physicalKey =
+                    static_cast<uint8_t>(_key_value_map[row][col].value_first);
+                if (physicalKey == KEY_OPT) superKeyOptPressed = pressed;
                 if (wakeUpScreen()) continue;
 
                 AnyKeyPress = true;
@@ -317,7 +376,7 @@ void InputHandler(void) {
 
                 if (!pressed) { KeyStroke.Clear(); }
 
-                char keyVal = getKeyChar(row, col);
+                uint8_t keyVal = static_cast<uint8_t>(getKeyChar(row, col));
 
                 if (keyVal == KEY_BACKSPACE && col == 13) {
                     del = pressed;
@@ -377,7 +436,7 @@ void InputHandler(void) {
 
                 if (!pressed) continue;
 
-                if (gui) {
+                if (gui && !superKeyHidKeyboardActive) {
                     key.gui = true;
                     key.modifier_keys.emplace_back(KEY_OPT);
                     key.hid_keys.emplace_back(KEY_OPT);
@@ -410,7 +469,11 @@ void InputHandler(void) {
                     keyPulse = true;
                 }
 
-                if (keyVal != 0xFF && !sel && !gui && !alt && !ctrl && !del && keyVal != KEY_LEFT_SHIFT) {
+                const bool hidModifier =
+                    keyVal == KEY_OPT || keyVal == KEY_LEFT_ALT || keyVal == KEY_LEFT_CTRL ||
+                    keyVal == KEY_LEFT_SHIFT;
+                if (keyVal != 0xFF && !hidModifier && !sel && !del &&
+                    (superKeyHidKeyboardActive || (!gui && !alt && !ctrl))) {
                     if (fn_key_pressed && arrow_up) key.word.emplace_back(0xDA);
                     else if (fn_key_pressed && arrow_dw) key.word.emplace_back(0xD9);
                     else if (fn_key_pressed && arrow_ry) key.word.emplace_back(0xD7);
@@ -480,6 +543,9 @@ void InputHandler(void) {
         tm = now;
     } else {
         Keyboard.update();
+        if (superKeyHidKeyboardActive) {
+            superKeyOptPressed = Keyboard.isPressed() && Keyboard.keysState().opt;
+        }
         if (Keyboard.isPressed()) {
             tm = millis();
             if (!wakeUpScreen()) AnyKeyPress = true;

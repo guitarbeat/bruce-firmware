@@ -64,8 +64,34 @@ int hal_gauge_get_percent() {
     analogSetup();
     if (analogPin < 0 || analogMaxMv <= analogMinMv) return -1;
     float voltage = analogMv();
+#ifdef ANALOG_BAT_LIPO_CURVE
+    // Nonlinear voltage(mV) -> charge(%) table that follows a real LiPo discharge
+    // curve instead of a straight line between min and max.
+    static const float vTable[][2] = {
+        {4150.0f, 100.0f}, {4100.0f, 95.0f}, {4060.0f, 90.0f}, {4020.0f, 85.0f},
+        {3980.0f, 80.0f},  {3940.0f, 75.0f}, {3900.0f, 70.0f}, {3870.0f, 65.0f},
+        {3840.0f, 60.0f},  {3810.0f, 55.0f}, {3790.0f, 50.0f}, {3770.0f, 45.0f},
+        {3750.0f, 40.0f},  {3730.0f, 35.0f}, {3700.0f, 30.0f}, {3670.0f, 25.0f},
+        {3630.0f, 20.0f},  {3580.0f, 15.0f}, {3500.0f, 10.0f}, {3400.0f, 5.0f},
+        {3300.0f, 0.0f}
+    };
+    const int tableSize = sizeof(vTable) / sizeof(vTable[0]);
+    if (voltage >= vTable[0][0]) return 100;
+    if (voltage <= vTable[tableSize - 1][0]) return 0;
+    for (int i = 0; i < tableSize - 1; i++) {
+        const float vHigh = vTable[i][0];
+        const float vLow = vTable[i + 1][0];
+        if (voltage <= vHigh && voltage >= vLow) {
+            const float pHigh = vTable[i][1];
+            const float pLow = vTable[i + 1][1];
+            return (int)(pLow + (voltage - vLow) * (pHigh - pLow) / (vHigh - vLow));
+        }
+    }
+    return 0;
+#else
     int percent = (int)(((voltage - analogMinMv) / (float)(analogMaxMv - analogMinMv)) * 100.0f);
     return (percent < 0) ? 0 : (percent > 100) ? 100 : percent;
+#endif
 #else
     return -1;
 #endif

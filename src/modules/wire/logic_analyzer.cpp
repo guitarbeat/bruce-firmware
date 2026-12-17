@@ -403,10 +403,14 @@ static void la_save_csv() {
         displayError("No storage available", true);
         return;
     }
-    if (!fs->exists("/BruceLA")) fs->mkdir("/BruceLA");
-    char filename[32];
+    String laDir = bruceConfig.dataPath("BruceLA");
+    if (!ensureFsDir(*fs, laDir)) {
+        displayError("Error creating directory", true);
+        return;
+    }
+    String filename;
     int index = 0;
-    do { snprintf(filename, sizeof(filename), "/BruceLA/la_%d.csv", index++); } while (fs->exists(filename));
+    do { filename = laDir + "/la_" + String(index++) + ".csv"; } while (fs->exists(filename));
 
     File file = fs->open(filename, FILE_WRITE, true);
     if (!file) {
@@ -427,7 +431,7 @@ static void la_save_csv() {
         }
     }
     file.close();
-    displaySuccess("Saved " + String(filename), true);
+    displaySuccess("Saved " + filename, true);
 }
 
 /*********************************************************************

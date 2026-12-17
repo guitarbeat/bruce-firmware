@@ -22,6 +22,10 @@ void closeSdCard();
 
 bool ToggleSDCard();
 
+enum class SdRawAccess { Ready, Unavailable, Busy };
+SdRawAccess beginSdCardRawAccess();
+bool endSdCardRawAccess();
+
 bool deleteFromSd(FS fs, String path);
 
 bool renameFile(FS fs, String path, String filename);
@@ -30,11 +34,15 @@ bool copyFile(FS fs, String path);
 
 bool copyToFs(FS from, FS to, String path, bool draw = true);
 
-bool pasteFile(FS fs, String path);
+bool pasteFile(FS &fs, const String &path);
+bool pasteFile(FS &fs, const String &path, const String &source);
 
 bool createFolder(FS fs, String path);
 
 bool folderExists(FS fs, String path);
+
+// Create each segment of an absolute path (e.g. "/device/bruce"). No-op for "" or "/".
+bool ensureFsDir(FS &fs, const String &path);
 
 String readLineFromFile(File myFile);
 
@@ -50,7 +58,10 @@ void readFs(FS &fs, const String &folder, const String &allowed_ext = "*");
 
 bool sortList(const FileList &a, const FileList &b);
 
-String loopSD(FS &fs, bool filePicker = false, const String &allowed_ext = "*", String rootPath = "/");
+String loopSD(
+    FS &fs, bool filePicker = false, const String &allowed_ext = "*", String rootPath = "/",
+    bool interpreter = false
+);
 
 void viewFile(FS &fs, const String &filepath);
 

@@ -7,6 +7,7 @@
 #include "core/type_convertion.h"
 #include "ir_utils.h"
 #include <IRutils.h>
+#include <globals.h>
 
 uint32_t swap32(uint32_t value) {
     return ((value & 0x000000FF) << 24) | ((value & 0x0000FF00) << 8) | ((value & 0x00FF0000) >> 8) |
@@ -63,7 +64,7 @@ void selectRecentIrMenu() {
             sendIRCommand(selected_code);
             selected_code = NULL;
         }
-        if (check(EscPress) || exit) break;
+        if (idx < 0 || check(EscPress) || exit) break;
         vTaskDelay(pdMS_TO_TICKS(1));
     }
     options.clear();
@@ -239,12 +240,10 @@ void otherIRcodes() {
         return;
     }
 
-    // select a file to tx
-    if (!(*fs).exists("/BruceIR")) (*fs).mkdir("/BruceIR");
-
-    // startPath: remember the last visited folder so the user lands back there
-    // after pressing back in the command list
-    String startPath = "/BruceIR";
+    // Prefer the shared SD library while preserving access to saved IR recordings.
+    String startPath = bruceConfig.dataPath("BruceIR");
+    if (fs == &SD && fs->exists("/Shared/ir")) startPath = "/Shared/ir";
+    else if (!fs->exists(startPath)) fs->mkdir(startPath);
 
     while (true) {
         filepath = loopSD(*fs, true, "IR", startPath);
@@ -263,9 +262,7 @@ void otherIRcodes() {
             {"Menu",       [&]() { exit = true; }     },
         };
 
-        loopOptions(options);
-
-        if (exit) return;
+        if (loopOptions(options) < 0 || exit) return;
 
         if (!mode_cmd) {
             // Spam all selected

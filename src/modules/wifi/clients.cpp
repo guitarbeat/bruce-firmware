@@ -151,10 +151,13 @@ void startSessionLog(ClientProtocol protocol) {
 
         if (!bruceConfig.TerminalLog || !sdcardMounted) return;
 
-        if (!SD.exists("/Bruce")) SD.mkdir("/Bruce");
-        if (!SD.exists("/Bruce/Terminal")) SD.mkdir("/Bruce/Terminal");
+        // Legacy layout is /Bruce/Terminal. With sdDataDir=/Bruce keep /Bruce/Terminal
+        // (not /Bruce/Bruce/Terminal); other roots nest as <sdDataDir>/Terminal.
+        String terminalDir = bruceConfig.sdDataDir.length() > 0 ? bruceConfig.dataPath("Terminal")
+                                                                : String("/Bruce/Terminal");
+        ensureFsDir(SD, terminalDir);
 
-        String basePath = "/Bruce/Terminal/" + String(getProtocolName(protocol)) + "-" +
+        String basePath = terminalDir + "/" + String(getProtocolName(protocol)) + "-" +
                           sanitizeSessionLogComponent(sessionHost);
         for (uint16_t index = 1; index < 10000; ++index) {
             String candidate = basePath + "_" + String(index) + ".log";

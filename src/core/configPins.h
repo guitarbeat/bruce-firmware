@@ -199,7 +199,8 @@ public:
         const char *wiringQrUrl = nullptr;
     };
 
-    const char *filepath = "/brucePins.conf";
+    // Always at FS root (same stable-locator rule as bruce.conf).
+    String configFilePath() const { return "/brucePins.conf"; }
 
     // SPI Buses
 

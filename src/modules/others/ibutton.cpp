@@ -3,6 +3,7 @@
 #include "core/display.h"
 #include "core/mykeyboard.h"
 #include "core/sd_functions.h"
+#include <globals.h>
 
 // ---------------------------------------------------------------------------
 // State
@@ -149,19 +150,20 @@ static void writeKey() {
 // File I/O
 // ---------------------------------------------------------------------------
 
-static const char *IBUTTON_DIR = "/BruceIButton";
+static String ibuttonDir() { return bruceConfig.dataPath("BruceIButton"); }
 
 static IButtonResult saveKey() {
     FS *fs;
     if (!getFsStorage(fs)) return IBUTTON_FAILURE;
-    if (!fs->exists(IBUTTON_DIR)) fs->mkdir(IBUTTON_DIR);
+    String dir = ibuttonDir();
+    if (!fs->exists(dir)) fs->mkdir(dir);
 
-    char fname[48];
+    char fname[64];
     snprintf(
         fname,
         sizeof(fname),
         "%s/%02X%02X%02X%02X%02X%02X.ibtn",
-        IBUTTON_DIR,
+        dir.c_str(),
         keyBuffer[0],
         keyBuffer[1],
         keyBuffer[2],
@@ -197,7 +199,7 @@ static IButtonResult loadKey() {
     FS *fs;
     if (!getFsStorage(fs)) return IBUTTON_FAILURE;
 
-    String filepath = loopSD(*fs, true, "ibtn", IBUTTON_DIR);
+    String filepath = loopSD(*fs, true, "ibtn", ibuttonDir());
     if (filepath.length() == 0) return IBUTTON_FAILURE;
 
     File file = fs->open(filepath, FILE_READ);

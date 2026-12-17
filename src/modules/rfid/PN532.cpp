@@ -15,6 +15,7 @@
 #include "core/type_convertion.h"
 #include <algorithm>
 #include <vector>
+#include <globals.h>
 
 #ifndef GPIO_NUM_25
 #define GPIO_NUM_25 25
@@ -855,7 +856,7 @@ int PN532::load() {
     FS *fs;
 
     if (!getFsStorage(fs)) return FAILURE;
-    filepath = loopSD(*fs, true, "RFID|NFC", "/BruceRFID");
+    filepath = loopSD(*fs, true, "RFID|NFC", bruceConfig.dataPath("BruceRFID"));
     file = fs->open(filepath, FILE_READ);
 
     if (!file) { return FAILURE; }
@@ -896,7 +897,7 @@ int PN532::save(const String &filename) {
     FS *fs;
     if (!getFsStorage(fs)) return FAILURE;
 
-    File file = createNewFile(fs, "/BruceRFID", filename + ".rfid");
+    File file = createNewFile(fs, bruceConfig.dataPath("BruceRFID"), filename + ".rfid");
 
     if (!file) { return FAILURE; }
 

@@ -3,6 +3,21 @@
 #include "sd_functions.h"
 #include <algorithm>
 
+namespace {
+constexpr const char *configTempPath = "/bruce.conf.tmp";
+constexpr const char *sdConfigBackupPath = "/bruce.conf.prev";
+
+bool stageConfig(FS &fs, const JsonDocument &jsonDoc) {
+    File file = fs.open(configTempPath, FILE_WRITE);
+    if (!file) return false;
+
+    const size_t written = serializeJsonPretty(jsonDoc, file);
+    file.close();
+    File staged = fs.open(configTempPath);
+    return staged && written == measureJsonPretty(jsonDoc) && staged.size() == written;
+}
+} // namespace
+
 JsonDocument BruceConfig::toJson() const {
     JsonDocument jsonDoc;
     JsonObject setting = jsonDoc.to<JsonObject>();
@@ -12,6 +27,7 @@ JsonDocument BruceConfig::toJson() const {
     setting["bgColor"] = String(bgColor, HEX);
     setting["themeFile"] = themePath;
     setting["themeOnSd"] = theme.fs;
+    setting["sdDataDir"] = sdDataDir;
 
     setting["dimmerSet"] = dimmerSet;
     setting["bright"] = bright;
@@ -19,6 +35,7 @@ JsonDocument BruceConfig::toJson() const {
     setting["tmz"] = tmz;
     setting["dst"] = dst;
     setting["clock24hr"] = clock24hr;
+    setting["statusBarFastRefresh"] = statusBarFastRefresh;
     setting["soundEnabled"] = soundEnabled;
     setting["soundVolume"] = soundVolume;
     setting["wifiAtStartup"] = wifiAtStartup;
@@ -28,6 +45,8 @@ JsonDocument BruceConfig::toJson() const {
 #ifdef HAS_RGB_LED
     setting["ledBright"] = ledBright;
     setting["ledColor"] = String(ledColor, HEX);
+    setting["ledEnabled"] = ledEnabled;
+    setting["backLedEnabled"] = backLedEnabled;
     setting["ledBlinkEnabled"] = ledBlinkEnabled;
     setting["ledEffect"] = ledEffect;
     setting["ledEffectSpeed"] = ledEffectSpeed;
@@ -87,6 +106,80 @@ JsonDocument BruceConfig::toJson() const {
     return jsonDoc;
 }
 
+String BruceConfig::dataPath(const String &relative) const {
+    String rel = relative;
+    while (rel.startsWith("/")) rel.remove(0, 1);
+
+    if (sdDataDir.length() == 0) {
+        return String("/") + rel;
+    }
+
+    String root = sdDataDir;
+    if (!root.startsWith("/")) root = "/" + root;
+    while (root.length() > 1 && root.endsWith("/")) root.remove(root.length() - 1);
+
+    if (rel.length() == 0) return root;
+    return root + "/" + rel;
+}
+
+bool BruceConfig::normalizeSdDataDir(String &value) const {
+    value.trim();
+    if (value.length() == 0) return true; // legacy root
+
+    if (!value.startsWith("/")) value = "/" + value;
+    while (value.length() > 1 && value.endsWith("/")) value.remove(value.length() - 1);
+
+    if (value.indexOf("..") >= 0 || value.indexOf("//") >= 0 || value.indexOf("/./") >= 0 ||
+        value.endsWith("/.") || value == "/" || value.length() > 64) {
+        return false;
+    }
+
+    const int slash = value.indexOf('/', 1);
+    const String topLevel = slash < 0 ? value : value.substring(0, slash);
+    const char *reservedPaths[] = {"/bruce.conf", "/brucePins.conf", configTempPath, sdConfigBackupPath};
+    for (const char *reserved : reservedPaths) {
+        if (topLevel.equalsIgnoreCase(reserved)) return false;
+    }
+    return true;
+}
+
+bool BruceConfig::setSdDataDir(const String &value) {
+    String next = value;
+    if (!normalizeSdDataDir(next)) {
+        log_e("Invalid sdDataDir '%s'", value.c_str());
+        return false;
+    }
+
+    if (!ensureFsDir(LittleFS, next)) return false;
+    if (setupSdCard() && !ensureFsDir(SD, next)) return false;
+
+    String previous = sdDataDir;
+    sdDataDir = next;
+    if (!writeLocalConfig()) {
+        sdDataDir = previous;
+        return false;
+    }
+    if (!syncConfigToSd()) {
+        sdDataDir = previous;
+        writeLocalConfig();
+        return false;
+    }
+
+    if (previous != sdDataDir) {
+        mifareKeys.clear();
+        _mifareKeysLoaded = false;
+    }
+    return true;
+}
+
+void BruceConfig::validateSdDataDirValue() {
+    // Empty = legacy root layout (default). Loaded/corrupt values fall back to "".
+    if (!normalizeSdDataDir(sdDataDir)) {
+        log_e("Invalid sdDataDir, resetting to legacy root");
+        sdDataDir = "";
+    }
+}
+
 void BruceConfig::fromFile(bool checkFS) {
     FS *fs;
     if (checkFS) {
@@ -99,13 +192,24 @@ void BruceConfig::fromFile(bool checkFS) {
         else return;
     }
 
-    if (!fs->exists(filepath)) {
+    // Authoritative conf is always at FS root. Nested candidates are read-only
+    // migration fallbacks (e.g. early #2162 dogfood); next saveFile() rewrites root.
+    String confPath;
+    const char *candidates[] = {"/bruce.conf", sdConfigBackupPath, "/Bruce/bruce.conf", "/bruce/bruce.conf"};
+    for (const char *c : candidates) {
+        if (fs->exists(c)) {
+            confPath = c;
+            break;
+        }
+    }
+    if (confPath.length() == 0) {
         log_i("Config file not found. Creating default config");
-        return saveFile();
+        saveFile();
+        return;
     }
 
     File file;
-    file = fs->open(filepath, FILE_READ);
+    file = fs->open(confPath, FILE_READ);
     if (!file) {
         log_i("Config file not found. Using default values");
         return;
@@ -153,6 +257,10 @@ void BruceConfig::fromFile(bool checkFS) {
         count++;
         log_e("Fail");
     }
+    // Optional; missing key keeps default "" (legacy root layout).
+    if (!setting["sdDataDir"].isNull()) {
+        sdDataDir = setting["sdDataDir"].as<String>();
+    }
 
     if (!setting["dimmerSet"].isNull()) {
         dimmerSet = setting["dimmerSet"].as<int>();
@@ -186,6 +294,12 @@ void BruceConfig::fromFile(bool checkFS) {
     }
     if (!setting["clock24hr"].isNull()) {
         clock24hr = setting["clock24hr"].as<bool>();
+    } else {
+        count++;
+        log_e("Fail");
+    }
+    if (!setting["statusBarFastRefresh"].isNull()) {
+        statusBarFastRefresh = setting["statusBarFastRefresh"].as<bool>();
     } else {
         count++;
         log_e("Fail");
@@ -232,6 +346,16 @@ void BruceConfig::fromFile(bool checkFS) {
     } else {
         count++;
         log_e("Fail");
+    }
+    if (!setting["ledEnabled"].isNull()) {
+        ledEnabled = setting["ledEnabled"].as<int>();
+    } else {
+        ledEnabled = 1; // configs saved before this field existed default to on
+    }
+    if (!setting["backLedEnabled"].isNull()) {
+        backLedEnabled = setting["backLedEnabled"].as<int>();
+    } else {
+        backLedEnabled = 1;
     }
     if (!setting["ledBlinkEnabled"].isNull()) {
         ledBlinkEnabled = setting["ledBlinkEnabled"].as<int>();
@@ -438,41 +562,71 @@ void BruceConfig::fromFile(bool checkFS) {
     }
 
     validateConfig();
-    if (count > 0) saveFile();
+    ensureFsDir(LittleFS, sdDataDir);
+    if (fs == &SD) ensureFsDir(SD, sdDataDir);
+
+    // Always persist to root after load so a nested migration copy does not stay authoritative.
+    if (count > 0 || confPath != "/bruce.conf") saveFile();
 
     log_i("Using config from file");
 }
 
 void BruceConfig::saveFile() {
-    FS *fs = &LittleFS;
+    validateSdDataDirValue();
+    if (writeLocalConfig()) syncConfigToSd();
+}
+
+bool BruceConfig::writeLocalConfig() {
     JsonDocument jsonDoc = toJson();
+    if (stageConfig(LittleFS, jsonDoc) && LittleFS.rename(configTempPath, configFilePath())) return true;
 
-    // Open file for writing
-    File file = fs->open(filepath, FILE_WRITE);
-    if (!file) {
-        log_e("Failed to open config file");
-        file.close();
-        return;
-    };
+    log_e("Failed to write config file");
+    LittleFS.remove(configTempPath);
+    return false;
+}
 
-    // Serialize JSON to file
-    serializeJsonPretty(jsonDoc, Serial);
-    if (serializeJsonPretty(jsonDoc, file) < 5) log_e("Failed to write config file");
-    else log_i("config file written successfully");
+bool BruceConfig::syncConfigToSd() {
+    if (!setupSdCard()) return true;
+    const String confPath = configFilePath();
+    if (stageConfig(SD, toJson())) {
+        // FAT rename requires a free destination. Keep the old file recoverable across the rename.
+        bool ready = true;
+        if (SD.exists(confPath)) {
+            ready = (!SD.exists(sdConfigBackupPath) || SD.remove(sdConfigBackupPath)) &&
+                    SD.rename(confPath, sdConfigBackupPath);
+        }
+        if (ready && SD.rename(configTempPath, confPath)) {
+            if (SD.exists(sdConfigBackupPath)) SD.remove(sdConfigBackupPath);
+            return true;
+        }
+        if (!SD.exists(confPath) && SD.exists(sdConfigBackupPath)) {
+            SD.rename(sdConfigBackupPath, confPath);
+        }
+    }
 
-    file.close();
-
-    if (setupSdCard()) copyToFs(LittleFS, SD, filepath, false);
+    log_e("Failed to sync config file to SD");
+    SD.remove(configTempPath);
+    return false;
 }
 
 void BruceConfig::factoryReset() {
     FS *fs = &LittleFS;
-    fs->rename(String(filepath), "/bak." + String(filepath).substring(1));
-    if (setupSdCard()) SD.rename(String(filepath), "/bak." + String(filepath).substring(1));
+    const String confPath = "/bruce.conf";
+    const String bakPath = "/bak.bruce.conf";
+    fs->rename(confPath, bakPath);
+    fs->rename("/Bruce/bruce.conf", "/Bruce/bak.bruce.conf");
+    fs->rename("/bruce/bruce.conf", "/bruce/bak.bruce.conf");
+    if (setupSdCard()) {
+        const String activePath = SD.exists(confPath) ? confPath : String(sdConfigBackupPath);
+        if (SD.rename(activePath, bakPath) && SD.exists(sdConfigBackupPath)) SD.remove(sdConfigBackupPath);
+        SD.rename("/Bruce/bruce.conf", "/Bruce/bak.bruce.conf");
+        SD.rename("/bruce/bruce.conf", "/bruce/bak.bruce.conf");
+    }
     ESP.restart();
 }
 
 void BruceConfig::validateConfig() {
+    validateSdDataDirValue();
     validateDimmerValue();
     validateBrightValue();
     validateTmzValue();
@@ -550,6 +704,11 @@ void BruceConfig::setClock24Hr(bool value) {
     saveFile();
 }
 
+void BruceConfig::setStatusBarFastRefresh(bool value) {
+    statusBarFastRefresh = value;
+    saveFile();
+}
+
 void BruceConfig::setSoundEnabled(int value) {
     soundEnabled = value;
     validateSoundEnabledValue();
@@ -597,6 +756,17 @@ void BruceConfig::setLedColor(uint32_t value) {
 
 void BruceConfig::validateLedColorValue() {
     ledColor = max<uint32_t>(0, min<uint32_t>(0xFFFFFFFF, ledColor));
+}
+
+void BruceConfig::setLedEnabled(int value) {
+    ledEnabled = value;
+    validateLedEnabledValue();
+    saveFile();
+}
+
+void BruceConfig::validateLedEnabledValue() {
+    if (ledEnabled > 1) ledEnabled = 1;
+    if (ledEnabled < 0) ledEnabled = 0;
 }
 
 void BruceConfig::setLedBlinkEnabled(int value) {

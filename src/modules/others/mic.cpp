@@ -11,6 +11,8 @@
 
 #include "driver/i2s_pdm.h"
 #include "driver/i2s_std.h"
+#include "core/sd_functions.h"
+#include <globals.h>
 static i2s_chan_handle_t i2s_chan = nullptr;
 #define I2S_NO_PIN I2S_GPIO_UNUSED
 #ifndef I2S_PIN_NO_CHANGE
@@ -747,18 +749,15 @@ void mic_record_app() {
             goto cleanup_and_exit;
         }
 
-        if (!fs->exists("/BruceMIC")) {
-            if (!fs->mkdir("/BruceMIC")) {
-                displayError("Dir creation failed", true);
-                goto cleanup_and_exit;
-            }
+        String micDir = bruceConfig.dataPath("BruceMIC");
+        if (!ensureFsDir(*fs, micDir)) {
+            displayError("Dir creation failed", true);
+            goto cleanup_and_exit;
         }
 
-        char filename[64];
+        String filename;
         int index = 0;
-        do {
-            snprintf(filename, sizeof(filename), "/BruceMIC/recording_%d.wav", index++);
-        } while (fs->exists(filename));
+        do { filename = micDir + "/recording_" + String(index++) + ".wav"; } while (fs->exists(filename));
 
         //===== UI CLEANING AND SETUP =====
 
@@ -797,10 +796,10 @@ void mic_record_app() {
 
             // Filename (truncated if too long)
             tft.setCursor(MARGIN, INFO_START_Y + 12);
-            const char *displayName = filename;
-            int nameLen = strlen(filename);
+            const char *displayName = filename.c_str();
+            int nameLen = filename.length();
             if (nameLen > (tftWidth / 6)) {
-                displayName = filename + (nameLen - (tftWidth / 6) + 3);
+                displayName = filename.c_str() + (nameLen - (tftWidth / 6) + 3);
                 tft.print("...");
             }
             tft.print(displayName);
@@ -876,7 +875,7 @@ void mic_record_app() {
         };
 
         bool success =
-            mic_record_wav_to_path(fs, String(filename), max_ms, &out_bytes, gain_value, onRecordingLoop);
+            mic_record_wav_to_path(fs, filename, max_ms, &out_bytes, gain_value, onRecordingLoop);
 
         if (success) {
             Serial.print("Recording saved: ");
@@ -902,7 +901,7 @@ void mic_record_app() {
                 int infoY = HEADER_HEIGHT + 20;
                 tft.setCursor(MARGIN, infoY);
                 tft.print("File: ");
-                String shortName = String(filename);
+                String shortName = filename;
                 if (shortName.length() > 25) {
                     shortName = "..." + shortName.substring(shortName.length() - 22);
                 }

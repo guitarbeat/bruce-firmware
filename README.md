@@ -244,6 +244,7 @@ Also, [read our FAQ](https://wiki.bruce.computer/faq/)
 - [x] Clock
 - [x] Sleep
 - [x] Restart
+- [x] Optional SD/LittleFS data dir (`sdDataDir` in root `bruce.conf`; empty = legacy root layout, e.g. set `/Bruce` to nest Bruce *data* folders while conf stays at `/` — [#2162](https://github.com/BruceDevices/firmware/issues/2162))
 </details>
 
 ## Specific functions per Device, the ones not mentioned here are available to all.

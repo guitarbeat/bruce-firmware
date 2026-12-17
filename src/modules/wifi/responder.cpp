@@ -13,6 +13,7 @@ https://github.com/7h30th3r0n3/Evil-M5Project
 #include "core/mykeyboard.h"
 #include "core/utils.h"
 #include "core/wifi/wifi_common.h"
+#include <globals.h>
 
 String netbiosname_str;
 String netbiosdomain_str;
@@ -291,8 +292,8 @@ void extractAndPrintHash(uint8_t *pkt, uint32_t smbLength, uint8_t *ntlm) {
         fs = &LittleFS;
         if (!checkLittleFsSize()) return;
     }
-    if (!fs->exists("/BruceResponder")) fs->mkdir("/BruceResponder");
-    File file = fs->open("/BruceResponder/ntlm_hashes.txt", FILE_APPEND);
+    if (!fs->exists(bruceConfig.dataPath("BruceResponder"))) fs->mkdir(bruceConfig.dataPath("BruceResponder"));
+    File file = fs->open(bruceConfig.dataPath("BruceResponder/ntlm_hashes.txt"), FILE_APPEND);
     if (file) {
         file.println(finalHash);
         file.close();

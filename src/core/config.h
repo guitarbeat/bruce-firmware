@@ -15,6 +15,12 @@
 #define DEFAULT_COLOR_INVERTED 1
 #endif
 
+// Seconds of inactivity before the screen dims; 0 disables it. E-paper boards set 0:
+// the glass stays readable with no power, and a dimmed screen swallows the next press.
+#ifndef DEFAULT_DIMMER_SET
+#define DEFAULT_DIMMER_SET 60
+#endif
+
 enum EvilPortalPasswordMode { FULL_PASSWORD = 0, FIRST_LAST_CHAR = 1, HIDE_PASSWORD = 2, SAVE_LENGTH = 3 };
 
 // How the main menu presents the modules:
@@ -43,15 +49,21 @@ public:
         bool allowGetCreds;
     };
 
-    const char *filepath = "/bruce.conf";
+    // Optional SD/LittleFS data root for Bruce-managed *data* folders.
+    // Empty (default) keeps today's layout: /BrucePCAP, /BruceRFID, … at FS root.
+    // Set to e.g. "/Bruce" to nest those under that folder (see dataPath()).
+    // bruce.conf / brucePins.conf always stay at FS root (stable locator; #2162).
+    String sdDataDir = "";
 
     //  Settings
-    int dimmerSet = 60;
+    int dimmerSet = DEFAULT_DIMMER_SET;
     int bright = 100;
     bool automaticTimeUpdateViaNTP = true;
     float tmz = 0;
     bool dst = false;
     bool clock24hr = true;
+    // redraw the main-menu status bar (clock + battery) once per second instead of every 30 s
+    bool statusBarFastRefresh = true;
     int soundEnabled = 1;
     int soundVolume = 100;
     int wifiAtStartup = 0;
@@ -62,6 +74,8 @@ public:
     // Led
     int ledBright = 50;
     uint32_t ledColor = 0x960064;
+    int ledEnabled = 1;
+    int backLedEnabled = 1; // REAPER: rear red LED rail (AW9523 IO_EXP_LOGO pin)
     int ledBlinkEnabled = 1;
     int ledEffect = 0;
     int ledEffectSpeed = 5;
@@ -120,6 +134,8 @@ public:
 
 private:
     bool _mifareKeysLoaded = false;
+    bool writeLocalConfig();
+    bool syncConfigToSd();
 
 public:
 
@@ -131,6 +147,18 @@ public:
     void factoryReset();
     void validateConfig();
     JsonDocument toJson() const;
+
+    // Join sdDataDir with a relative path. Pass "BrucePCAP/handshakes" or
+    // "/BruceRFID". Empty sdDataDir → legacy root paths ("/BruceRFID").
+    // Does not relocate bruce.conf (always /bruce.conf).
+    String dataPath(const String &relative) const;
+    String configFilePath() const { return "/bruce.conf"; }
+    // Applies value, creates the directory tree when non-empty, saves conf.
+    // Returns false if validation, directory creation, or saving fails.
+    bool setSdDataDir(const String &value);
+    void validateSdDataDirValue();
+    // Normalize/validate a candidate without mutating sdDataDir. Empty out = ok (legacy root).
+    bool normalizeSdDataDir(String &value) const;
 
     // UI Color
     void setUiColor(uint16_t primary, uint16_t *secondary = nullptr, uint16_t *background = nullptr);
@@ -145,6 +173,7 @@ public:
     void validateTmzValue();
     void setDST(bool value);
     void setClock24Hr(bool value);
+    void setStatusBarFastRefresh(bool value);
     void setSoundEnabled(int value);
     void setSoundVolume(int value);
     void validateSoundEnabledValue();
@@ -158,6 +187,8 @@ public:
     void validateLedBrightValue();
     void setLedColor(uint32_t value);
     void validateLedColorValue();
+    void setLedEnabled(int value);
+    void validateLedEnabledValue();
     void setLedBlinkEnabled(int value);
     void validateLedBlinkEnabledValue();
     void setLedEffect(int value);
